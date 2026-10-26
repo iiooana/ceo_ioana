@@ -1,5 +1,5 @@
 import { useForm, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import AppLayout from '../../Layouts/AppLayout';
 import { toDatetimeLocalValue, formatDateTime } from '../../Utils/toDatetimeLocalValue.js';
 
@@ -36,6 +36,11 @@ function ActivityForm({ activity, onCancel }) {
         starts_at: toDatetimeLocalValue(activity ? new Date(activity.starts_at) : new Date()),
         ends_at: activity?.ends_at ? toDatetimeLocalValue(new Date(activity.ends_at)) : '',
     });
+    const formRef = useRef(null);
+
+    useEffect(() => {
+        formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, []);
 
     function submit(e) {
         e.preventDefault();
@@ -55,7 +60,7 @@ function ActivityForm({ activity, onCancel }) {
     }
 
     return (
-        <form onSubmit={submit} className="mt-4 space-y-4 rounded-md border border-gray-200 bg-white p-4">
+        <form ref={formRef} onSubmit={submit} className="mt-4 space-y-4 rounded-md border border-gray-200 bg-white p-4">
             <div>
                 <label htmlFor="title" className="block">
                     Title
@@ -136,6 +141,13 @@ export default function Index({ activities }) {
     const { timezone } = usePage().props;
     const [showForm, setShowForm] = useState(false);
     const [editingActivity, setEditingActivity] = useState(null);
+    const [now, setNow] = useState(() => new Date());
+
+    useEffect(() => {
+        const intervalId = setInterval(() => setNow(new Date()), 60000);
+
+        return () => clearInterval(intervalId);
+    }, []);
 
     function openCreateForm() {
         setEditingActivity(null);
@@ -168,7 +180,7 @@ export default function Index({ activities }) {
                 )}
             </div>
 
-            {showForm && <ActivityForm activity={editingActivity} onCancel={closeForm} />}
+            {showForm && !editingActivity && <ActivityForm onCancel={closeForm} />}
 
             {activities.length === 0 ? (
                 <p className="mt-4">No activities yet.</p>
@@ -182,6 +194,10 @@ export default function Index({ activities }) {
                             ? 'to-sky-200 from-white'
                             :
                             ''}`}>
+                            {editingActivity?.id === activity.id ? (
+                                <ActivityForm activity={activity} onCancel={closeForm} />
+                            ) : (
+                            <>
                             <div className="flex items-baseline justify-between">
                                 <h2 className="font-medium text-gray-900">{activity.title}</h2>
                                 <div className="flex items-center gap-3">
@@ -192,6 +208,11 @@ export default function Index({ activities }) {
                                     {formatDuration(activity.starts_at, activity.ends_at) && (
                                         <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">
                                             {formatDuration(activity.starts_at, activity.ends_at)}
+                                        </span>
+                                    )}
+                                    {activity.ends_at && new Date(activity.ends_at) > now && (
+                                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700">
+                                            -{formatDuration(now, activity.ends_at)}
                                         </span>
                                     )}
                                     <button
@@ -205,6 +226,8 @@ export default function Index({ activities }) {
                             </div>
                             {activity.description && (
                                 <div className="mt-1 whitespace-pre-line text-sm text-gray-600">{activity.description}</div>
+                            )}
+                            </>
                             )}
                         </li>
                     ))}

@@ -78,15 +78,31 @@ function HabitGrid({ days, habitGrid }) {
     );
 }
 
+function HoursStat({ label, hours, average }) {
+    return (
+        <div className="w-44 rounded-md border border-gray-200 bg-white px-3 py-2">
+            <p className="text-xs font-medium text-gray-500">{label}</p>
+            <p className="text-lg font-semibold text-blue-800">
+                {average} <span className="text-xs font-medium text-gray-500">/ day</span>
+            </p>
+            <p className="text-xs text-gray-600">
+                Total <span className="font-semibold text-gray-900">{hours}</span>
+            </p>
+        </div>
+    );
+}
+
 export default function Dashboard({ lastDays, hoursLastSixDaysAndToday, avgHoursLastSixDaysAndToday, hoursLastWeek,avgHoursLastWeek, hoursLastWeekWithoutYesterday, avgHoursLastWeekWithoutYesterday,hoursWeekBefore,avgHoursWeekBefore, days, habitGrid }) {
     return (
         <AppLayout>
             <h1 className="text-2xl font-semibold text-gray-900 mb-2">Dashboard</h1>
 
-            <p>Last 6 days + today: <strong>{hoursLastSixDaysAndToday}</strong> ~ AVG {avgHoursLastSixDaysAndToday}</p>
-            <p>Last 7 days: <strong>{hoursLastWeek}</strong> ~ AVG {avgHoursLastWeek}</p>
-            <p>Last 2-8 days: <strong>{hoursLastWeekWithoutYesterday}</strong> ~ AVG {avgHoursLastWeekWithoutYesterday}</p>
-            <p>Week before: <strong>{hoursWeekBefore}</strong> ~ AVG {avgHoursWeekBefore}</p>
+            <div className="flex flex-wrap gap-3">
+                <HoursStat label="Last 6 days + today" hours={hoursLastSixDaysAndToday} average={avgHoursLastSixDaysAndToday} />
+                <HoursStat label="Last 7 days" hours={hoursLastWeek} average={avgHoursLastWeek} />
+                <HoursStat label="Last 2-8 days" hours={hoursLastWeekWithoutYesterday} average={avgHoursLastWeekWithoutYesterday} />
+                <HoursStat label="Week before" hours={hoursWeekBefore} average={avgHoursWeekBefore} />
+            </div>
 
             <HabitGrid days={days} habitGrid={habitGrid} />
 
