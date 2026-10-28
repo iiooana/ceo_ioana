@@ -1,6 +1,7 @@
 import { useForm, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import AppLayout from '../../Layouts/AppLayout';
+import HoursStats from '../../Components/HoursStats';
 import { toDatetimeLocalValue, formatDateTime } from '../../Utils/toDatetimeLocalValue.js';
 
 
@@ -137,7 +138,7 @@ function ActivityForm({ activity, onCancel }) {
     );
 }
 
-export default function Index({ activities }) {
+export default function Index({ activities, hoursStats }) {
     const { timezone } = usePage().props;
     const [showForm, setShowForm] = useState(false);
     const [editingActivity, setEditingActivity] = useState(null);
@@ -179,6 +180,8 @@ export default function Index({ activities }) {
                     </button>
                 )}
             </div>
+
+            <HoursStats stats={hoursStats} className="mt-2" />
 
             {showForm && !editingActivity && <ActivityForm onCancel={closeForm} />}
 

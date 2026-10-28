@@ -22,6 +22,9 @@ export default defineConfig(({mode}) => {
                 interval: 300
             },
         },
+        build: {
+            sourcemap: true,
+        },
         plugins: [
             laravel({
                 input: ['resources/css/app.css', 'resources/js/app.jsx'],
