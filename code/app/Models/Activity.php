@@ -99,6 +99,54 @@ class Activity extends Model
             ->all();
     }
 
+    public static function routineStats(CarbonInterface $from, CarbonInterface $to): array
+    {
+        $rollingWindow = 7;
+        $leadIn = $from->copy()->subDays($rollingWindow - 1)->startOfDay();
+
+        $activitiesByDate = static::whereBetween('starts_at', [$leadIn, $to->copy()->endOfDay()])
+            ->whereNotNull(['starts_at', 'ends_at'])
+            ->get()
+            ->groupBy(fn (Activity $activity) => $activity->starts_at->toDateString());
+
+        $series = collect(CarbonPeriod::create($leadIn, $to->copy()->startOfDay()))
+            ->map(function (CarbonInterface $date) use ($activitiesByDate) {
+                $dayActivities = $activitiesByDate->get($date->toDateString(), collect());
+                $midnight = $date->copy()->startOfDay();
+
+                return [
+                    'date' => $date->toDateString(),
+                    'label' => $date->format('M j'),
+                    'weekday' => $date->format('D'),
+                    'start' => $dayActivities->isEmpty() ? null : round($dayActivities->min(
+                        fn (Activity $activity) => $midnight->diffInMinutes($activity->starts_at)
+                    ) / 60, 2),
+                    'end' => $dayActivities->isEmpty() ? null : round($dayActivities->max(
+                        fn (Activity $activity) => $midnight->diffInMinutes($activity->ends_at)
+                    ) / 60, 2),
+                ];
+            })
+            ->values();
+
+        return $series
+            ->map(function (array $day, int $index) use ($series, $rollingWindow) {
+                $window = $series
+                    ->slice(max(0, $index - $rollingWindow + 1), min($index + 1, $rollingWindow))
+                    ->whereNotNull('start');
+
+                return [
+                    ...$day,
+                    'span' => $day['start'] === null ? null : [$day['start'], $day['end']],
+                    'hoursSpan' => $day['start'] === null ? null : round($day['end'] - $day['start'], 2),
+                    'startAverage' => $window->isEmpty() ? null : round($window->avg('start'), 2),
+                    'endAverage' => $window->isEmpty() ? null : round($window->avg('end'), 2),
+                ];
+            })
+            ->slice($rollingWindow - 1)
+            ->values()
+            ->all();
+    }
+
     private static function formatMinutes(int $minutes): string
     {
         return sprintf('%dh %dm', intdiv($minutes, 60), $minutes % 60);

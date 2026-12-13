@@ -18,6 +18,8 @@ import AppLayout from '../../Layouts/AppLayout';
 const viz = {
     hours: '#257de0',
     activities: '#f47230',
+    start: '#257de0',
+    end: '#f47230',
     grid: '#e7e7e7',
     axis: '#c2c2c2',
     ink: '#191919',
@@ -43,6 +45,33 @@ function formatHours(hours) {
     return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
+function formatClock(hour) {
+    if (hour === null || hour === undefined) {
+        return '—';
+    }
+
+    const minutes = Math.round(hour * 60);
+    const dayOffset = Math.floor(minutes / 1440);
+    const withinDay = ((minutes % 1440) + 1440) % 1440;
+    const clock = `${String(Math.floor(withinDay / 60)).padStart(2, '0')}:${String(withinDay % 60).padStart(2, '0')}`;
+
+    return dayOffset === 0 ? clock : `${clock} (+${dayOffset}d)`;
+}
+
+function formatShift(hours) {
+    if (hours === null || hours === undefined) {
+        return 'Not enough days';
+    }
+
+    const minutes = Math.round(Math.abs(hours) * 60);
+
+    if (minutes === 0) {
+        return 'Unchanged';
+    }
+
+    return `${formatHours(minutes / 60)} ${hours > 0 ? 'later' : 'earlier'}`;
+}
+
 function ChartTooltip({ active, payload, label, format }) {
     if (!active || !payload?.length) {
         return null;
@@ -58,6 +87,35 @@ function ChartTooltip({ active, payload, label, format }) {
                     <span className="text-xs text-gray-500">{entry.name}</span>
                 </div>
             ))}
+        </div>
+    );
+}
+
+function RoutineTooltip({ active, payload, label }) {
+    if (!active || !payload?.length) {
+        return null;
+    }
+
+    const day = payload[0].payload;
+
+    if (day.start === null) {
+        return (
+            <div className="rounded-md border border-gray-200 bg-white px-3 py-2 shadow-sm">
+                <p className="text-xs text-gray-500">{label}</p>
+                <p className="mt-1 text-sm text-gray-600">Nothing logged</p>
+            </div>
+        );
+    }
+
+    return (
+        <div className="rounded-md border border-gray-200 bg-white px-3 py-2 shadow-sm">
+            <p className="text-xs text-gray-500">
+                {label} · {day.weekday}
+            </p>
+            <p className="mt-1 text-sm font-semibold text-gray-900">
+                {formatClock(day.start)} → {formatClock(day.end)}
+            </p>
+            <p className="text-xs text-gray-500">{formatHours(day.hoursSpan)} from first to last activity</p>
         </div>
     );
 }
@@ -104,7 +162,7 @@ const axisProps = {
     axisLine: { stroke: viz.axis },
 };
 
-export default function Index({ filters, days, summary }) {
+export default function Index({ filters, days, summary, routine, routineSummary }) {
     const { data, setData, get, processing } = useForm({
         from: filters.from,
         to: filters.to,
@@ -143,6 +201,15 @@ export default function Index({ filters, days, summary }) {
     const peakHoursIndex = days.length > 0 ? peakIndex('hours') : -1;
     const peakActivitiesIndex = days.length > 0 ? peakIndex('activities') : -1;
     const tickInterval = Math.max(0, Math.ceil(days.length / 12) - 1);
+
+    const loggedRoutine = routine.filter((day) => day.start !== null);
+    const earliestHour = loggedRoutine.length > 0 ? Math.min(...loggedRoutine.map((day) => day.start)) : 8;
+    const latestHour = loggedRoutine.length > 0 ? Math.max(...loggedRoutine.map((day) => day.end)) : 18;
+    const clockDomain = [Math.max(0, Math.floor(earliestHour) - 1), Math.ceil(latestHour) + 1];
+    const clockTicks = Array.from(
+        { length: Math.ceil((clockDomain[1] - clockDomain[0]) / 2) + 1 },
+        (_, index) => clockDomain[0] + index * 2,
+    ).filter((tick) => tick <= clockDomain[1]);
 
     return (
         <AppLayout>
@@ -346,6 +413,185 @@ export default function Index({ filters, days, summary }) {
                         </LineChart>
                     </ChartCard>
                 </div>
+
+                <h2 className="mt-8 text-base font-semibold text-gray-900">Daily routine</h2>
+                <p className="mt-0.5 text-xs text-gray-500">
+                    When the working day starts and ends, and how that window moves over the range
+                </p>
+
+                <div className="mt-4 flex flex-wrap gap-3">
+                    <StatTile
+                        label="Typical start"
+                        value={formatClock(routineSummary.averageStart)}
+                        hint={`${routineSummary.daysLogged} days with activity`}
+                    />
+                    <StatTile
+                        label="Typical end"
+                        value={formatClock(routineSummary.averageEnd)}
+                        hint={
+                            routineSummary.averageSpan !== null
+                                ? `${formatHours(routineSummary.averageSpan)} window`
+                                : 'Nothing logged'
+                        }
+                    />
+                    <StatTile
+                        label="Earliest start"
+                        value={formatClock(routineSummary.earliestStart?.hour)}
+                        hint={routineSummary.earliestStart?.label ?? 'Nothing logged'}
+                    />
+                    <StatTile
+                        label="Latest end"
+                        value={formatClock(routineSummary.latestEnd?.hour)}
+                        hint={routineSummary.latestEnd?.label ?? 'Nothing logged'}
+                    />
+                    <StatTile
+                        label="Start drifted"
+                        value={formatShift(routineSummary.startShift)}
+                        hint="Second half vs first half of range"
+                    />
+                    <StatTile
+                        label="End drifted"
+                        value={formatShift(routineSummary.endShift)}
+                        hint="Second half vs first half of range"
+                    />
+                </div>
+
+                <div className="mt-4 grid grid-cols-1 gap-4">
+                    <ChartCard
+                        title="Working window per day"
+                        subtitle="From the first activity started to the last activity finished"
+                    >
+                        <BarChart data={routine} margin={{ top: 20, right: 16, bottom: 0, left: 0 }} barCategoryGap={2}>
+                            <defs>
+                                <linearGradient id="routineWindow" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stopColor={viz.end} />
+                                    <stop offset="100%" stopColor={viz.start} />
+                                </linearGradient>
+                            </defs>
+                            <CartesianGrid stroke={viz.grid} vertical={false} />
+                            <XAxis dataKey="label" interval={tickInterval} minTickGap={16} {...axisProps} />
+                            <YAxis
+                                width={52}
+                                domain={clockDomain}
+                                ticks={clockTicks}                                tickFormatter={formatClock}
+                                {...axisProps}
+                            />
+                            <Tooltip cursor={{ fill: 'rgba(11,11,11,0.04)' }} content={<RoutineTooltip />} />
+                            {routineSummary.averageStart !== null && (
+                                <ReferenceLine
+                                    y={routineSummary.averageStart}
+                                    stroke={viz.inkSecondary}
+                                    strokeWidth={1.5}
+                                    strokeDasharray="6 4"
+                                >
+                                    <Label
+                                        value={`Typical start ${formatClock(routineSummary.averageStart)}`}
+                                        position="insideBottomRight"
+                                        fill={viz.inkSecondary}
+                                        fontSize={11}
+                                    />
+                                </ReferenceLine>
+                            )}
+                            {routineSummary.averageEnd !== null && (
+                                <ReferenceLine
+                                    y={routineSummary.averageEnd}
+                                    stroke={viz.inkSecondary}
+                                    strokeWidth={1.5}
+                                    strokeDasharray="6 4"
+                                >
+                                    <Label
+                                        value={`Typical end ${formatClock(routineSummary.averageEnd)}`}
+                                        position="insideTopRight"
+                                        fill={viz.inkSecondary}
+                                        fontSize={11}
+                                    />
+                                </ReferenceLine>
+                            )}
+                            <Bar
+                                dataKey="span"
+                                name="working window"
+                                fill="url(#routineWindow)"
+                                maxBarSize={18}
+                                radius={4}
+                                isAnimationActive={false}
+                            />
+                        </BarChart>
+                    </ChartCard>
+
+                    <ChartCard
+                        title="How the routine shifts"
+                        subtitle="Rolling 7 day average of the first start and the last end of the day"
+                    >
+                        <LineChart data={routine} margin={{ top: 20, right: 16, bottom: 0, left: 0 }}>
+                            <CartesianGrid stroke={viz.grid} vertical={false} />
+                            <XAxis dataKey="label" interval={tickInterval} minTickGap={16} {...axisProps} />
+                            <YAxis
+                                width={52}
+                                domain={clockDomain}
+                                ticks={clockTicks}                                tickFormatter={formatClock}
+                                {...axisProps}
+                            />
+                            <Tooltip
+                                cursor={{ stroke: viz.axis, strokeWidth: 1 }}
+                                content={<ChartTooltip format={formatClock} />}
+                            />
+                            <Line
+                                type="monotone"
+                                dataKey="startAverage"
+                                name="starts around"
+                                stroke={viz.start}
+                                strokeWidth={2}
+                                strokeLinecap="round"
+                                dot={false}
+                                connectNulls
+                                activeDot={{ r: 4, strokeWidth: 2, stroke: viz.surface }}
+                                isAnimationActive={false}
+                            />
+                            <Line
+                                type="monotone"
+                                dataKey="endAverage"
+                                name="ends around"
+                                stroke={viz.end}
+                                strokeWidth={2}
+                                strokeLinecap="round"
+                                dot={false}
+                                connectNulls
+                                activeDot={{ r: 4, strokeWidth: 2, stroke: viz.surface }}
+                                isAnimationActive={false}
+                            />
+                        </LineChart>
+                    </ChartCard>
+                </div>
+
+                <details className="mt-4 rounded-md border border-gray-200 bg-white p-4">
+                    <summary className="cursor-pointer text-sm font-medium text-gray-900">Show routine table</summary>
+                    <div className="mt-3 overflow-x-auto">
+                        <table className="w-full border-collapse text-sm tabular-nums">
+                            <thead>
+                                <tr className="border-b border-gray-200 text-left text-xs font-medium text-gray-500">
+                                    <th className="p-2">Day</th>
+                                    <th className="p-2">First start</th>
+                                    <th className="p-2">Last end</th>
+                                    <th className="p-2">Window</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {routine.map((day) => (
+                                    <tr key={day.date} className="border-b border-gray-100">
+                                        <td className="p-2 whitespace-nowrap text-gray-900">
+                                            {day.date} · {day.weekday}
+                                        </td>
+                                        <td className="p-2 text-gray-900">{formatClock(day.start)}</td>
+                                        <td className="p-2 text-gray-900">{formatClock(day.end)}</td>
+                                        <td className="p-2 text-gray-900">
+                                            {day.hoursSpan === null ? '—' : formatHours(day.hoursSpan)}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
 
                 <details className="mt-4 rounded-md border border-gray-200 bg-white p-4">
                     <summary className="cursor-pointer text-sm font-medium text-gray-900">Show data table</summary>

@@ -19,6 +19,7 @@ class GraphController extends Controller
         [$from, $to] = $this->range($request);
 
         $days = Activity::dailyStats($from, $to);
+        $routine = Activity::routineStats($from, $to);
 
         return Inertia::render('Graphs/Index', [
             'filters' => [
@@ -27,6 +28,8 @@ class GraphController extends Controller
             ],
             'days' => $days,
             'summary' => $this->summary($days),
+            'routine' => $routine,
+            'routineSummary' => $this->routineSummary($routine),
         ]);
     }
 
@@ -79,6 +82,42 @@ class GraphController extends Controller
             'busiestDay' => $busiestDay && $busiestDay['hours'] > 0
                 ? ['label' => $busiestDay['label'], 'hours' => $busiestDay['hours']]
                 : null,
+        ];
+    }
+
+    private function routineSummary(array $routine): array
+    {
+        $logged = collect($routine)->whereNotNull('start')->values();
+
+        if ($logged->isEmpty()) {
+            return [
+                'daysLogged' => 0,
+                'averageStart' => null,
+                'averageEnd' => null,
+                'averageSpan' => null,
+                'earliestStart' => null,
+                'latestEnd' => null,
+                'startShift' => null,
+                'endShift' => null,
+            ];
+        }
+
+        $half = max(1, (int) floor($logged->count() / 2));
+        $earlier = $logged->take($half);
+        $later = $logged->reverse()->take($half);
+
+        $earliestStart = $logged->sortBy('start')->first();
+        $latestEnd = $logged->sortByDesc('end')->first();
+
+        return [
+            'daysLogged' => $logged->count(),
+            'averageStart' => round($logged->avg('start'), 2),
+            'averageEnd' => round($logged->avg('end'), 2),
+            'averageSpan' => round($logged->avg('hoursSpan'), 2),
+            'earliestStart' => ['label' => $earliestStart['label'], 'hour' => $earliestStart['start']],
+            'latestEnd' => ['label' => $latestEnd['label'], 'hour' => $latestEnd['end']],
+            'startShift' => $logged->count() > 1 ? round($later->avg('start') - $earlier->avg('start'), 2) : null,
+            'endShift' => $logged->count() > 1 ? round($later->avg('end') - $earlier->avg('end'), 2) : null,
         ];
     }
 }
