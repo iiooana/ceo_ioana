@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ActivityController;
+use App\Http\Controllers\GraphController;
 use App\Http\Controllers\HabitController;
 use App\Http\Controllers\TrackHabitController;
 use App\Models\Activity;
@@ -67,6 +68,8 @@ Route::get('/', function () {
         'habitGrid' => $habitGrid,
     ]);
 })->name('dashboard');
+
+Route::get('graphs', [GraphController::class, 'index'])->name('graphs.index');
 
 Route::resource('activities', ActivityController::class)->only(['index', 'store', 'update']);
 Route::resource('habits', HabitController::class)->only(['index', 'store', 'update']);

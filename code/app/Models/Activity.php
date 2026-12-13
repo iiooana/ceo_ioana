@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
+use Carbon\CarbonPeriod;
 use Database\Factories\ActivityFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 
 #[Fillable(['title', 'description', 'starts_at', 'ends_at'])]
 class Activity extends Model
@@ -48,6 +51,52 @@ class Activity extends Model
                 'average' => static::formatMinutes(intdiv($totalMinutes, 7)),
             ];
         })->values()->all();
+    }
+
+    /**
+     * @return list<array{date: string, label: string, hours: float, activities: int, rollingAverage: float}>
+     */
+    public static function dailyStats(CarbonInterface $from, CarbonInterface $to): array
+    {
+        $rollingWindow = 7;
+        $leadIn = $from->copy()->subDays($rollingWindow - 1)->startOfDay();
+
+        $minutesByDate = static::whereBetween('starts_at', [$leadIn, $to->copy()->endOfDay()])
+            ->whereNotNull(['starts_at', 'ends_at'])
+            ->get()
+            ->groupBy(fn (Activity $activity) => $activity->starts_at->toDateString());
+
+        $series = collect(CarbonPeriod::create($leadIn, $to->copy()->startOfDay()))
+            ->map(function (CarbonInterface $date) use ($minutesByDate) {
+                /** @var Collection<int, Activity> $dayActivities */
+                $dayActivities = $minutesByDate->get($date->toDateString(), collect());
+
+                return [
+                    'date' => $date->toDateString(),
+                    'label' => $date->format('M j'),
+                    'minutes' => $dayActivities->sum(
+                        fn (Activity $activity) => (int) $activity->starts_at->diffInMinutes($activity->ends_at)
+                    ),
+                    'activities' => $dayActivities->count(),
+                ];
+            })
+            ->values();
+
+        return $series
+            ->map(function (array $day, int $index) use ($series, $rollingWindow) {
+                $window = $series->slice(max(0, $index - $rollingWindow + 1), min($index + 1, $rollingWindow));
+
+                return [
+                    'date' => $day['date'],
+                    'label' => $day['label'],
+                    'hours' => round($day['minutes'] / 60, 2),
+                    'activities' => $day['activities'],
+                    'rollingAverage' => round($window->avg('minutes') / 60, 2),
+                ];
+            })
+            ->slice($rollingWindow - 1)
+            ->values()
+            ->all();
     }
 
     private static function formatMinutes(int $minutes): string
