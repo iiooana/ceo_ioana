@@ -312,7 +312,7 @@ export default function Index({ filters, days, summary, routine, routineSummary 
                                 <Label
                                     value={`Average ${formatHours(summary.averageHours)}`}
                                     position="insideTopRight"
-                                    fill={viz.inkSecondary}
+                                    fill={viz.ink}
                                     fontSize={11}
                                 />
                             </ReferenceLine>
@@ -343,7 +343,7 @@ export default function Index({ filters, days, summary, routine, routineSummary 
                                 <Label
                                     value={`Average ${summary.averageActivities}`}
                                     position="insideTopRight"
-                                    fill={viz.inkSecondary}
+                                    fill={viz.ink}
                                     fontSize={11}
                                 />
                             </ReferenceLine>
@@ -383,7 +383,7 @@ export default function Index({ filters, days, summary, routine, routineSummary 
                                 <Label
                                     value={`Range average ${formatHours(summary.averageHours)}`}
                                     position="insideTopRight"
-                                    fill={viz.inkSecondary}
+                                    fill={viz.ink}
                                     fontSize={11}
                                 />
                             </ReferenceLine>
@@ -487,7 +487,7 @@ export default function Index({ filters, days, summary, routine, routineSummary 
                                     <Label
                                         value={`Typical start ${formatClock(routineSummary.averageStart)}`}
                                         position="insideBottomRight"
-                                        fill={viz.inkSecondary}
+                                        fill={viz.ink}
                                         fontSize={11}
                                     />
                                 </ReferenceLine>
@@ -502,7 +502,7 @@ export default function Index({ filters, days, summary, routine, routineSummary 
                                     <Label
                                         value={`Typical end ${formatClock(routineSummary.averageEnd)}`}
                                         position="insideTopRight"
-                                        fill={viz.inkSecondary}
+                                        fill={viz.ink}
                                         fontSize={11}
                                     />
                                 </ReferenceLine>
