@@ -32,6 +32,35 @@ class HabitController extends Controller
        return redirect()->back();
     }
 
+    public function reorder(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array'],
+            'ids.*' => ['integer', 'exists:habits,id'],
+        ]);
+
+        foreach ($validated['ids'] as $position => $id) {
+            Habit::whereKey($id)->update(['order' => $position + 1]);
+        }
+
+        return redirect()->back();
+    }
+
+    public function recolor(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'colors' => ['required', 'array'],
+            'colors.*.id' => ['required', 'integer', 'exists:habits,id'],
+            'colors.*.color' => ['required', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
+        ]);
+
+        foreach ($validated['colors'] as $habitColor) {
+            Habit::whereKey($habitColor['id'])->update(['color' => strtolower($habitColor['color'])]);
+        }
+
+        return redirect()->back();
+    }
+
     public function destroy(Habit $habit): RedirectResponse
     {
         $habit->delete();

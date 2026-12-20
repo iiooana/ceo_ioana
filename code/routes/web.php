@@ -50,16 +50,19 @@ Route::get('/', function () {
         ->get()
         ->groupBy(fn (TrackHabit $trackHabit) => $trackHabit->habit_id.'-'.$trackHabit->created_at->format('Y-m-d'));
 
-    $habitGrid = Habit::orderBy('order')->get()->map(function (Habit $habit) use ($days, $trackHabitsByHabitAndDate) {
-        return [
-            'id' => $habit->id,
-            'name' => $habit->name,
-            'color' => $habit->color,
-            'tracks' => $days->mapWithKeys(function (string $date) use ($habit, $trackHabitsByHabitAndDate) {
-                return [$date => $trackHabitsByHabitAndDate->get("{$habit->id}-{$date}")?->first()?->id];
-            }),
-        ];
-    });
+    $habitGrid = Habit::where(fn ($query) => $query->whereNull('ends_at')->orWhere('ends_at', '>=', $monthStart))
+        ->orderBy('order')
+        ->get()
+        ->map(function (Habit $habit) use ($days, $trackHabitsByHabitAndDate) {
+            return [
+                'id' => $habit->id,
+                'name' => $habit->name,
+                'color' => $habit->color,
+                'tracks' => $days->mapWithKeys(function (string $date) use ($habit, $trackHabitsByHabitAndDate) {
+                    return [$date => $trackHabitsByHabitAndDate->get("{$habit->id}-{$date}")?->first()?->id];
+                }),
+            ];
+        });
 
     return Inertia::render('Dashboard', [
         'lastDays' => $lastDays,
@@ -72,5 +75,7 @@ Route::get('/', function () {
 Route::get('graphs', [GraphController::class, 'index'])->name('graphs.index');
 
 Route::resource('activities', ActivityController::class)->only(['index', 'store', 'update']);
+Route::put('habits/reorder', [HabitController::class, 'reorder'])->name('habits.reorder');
+Route::put('habits/recolor', [HabitController::class, 'recolor'])->name('habits.recolor');
 Route::resource('habits', HabitController::class)->only(['index', 'store', 'update']);
 Route::resource('track-habits', TrackHabitController::class)->only(['store', 'destroy']);
