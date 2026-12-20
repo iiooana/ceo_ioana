@@ -74,6 +74,7 @@ class Activity extends Model
                 return [
                     'date' => $date->toDateString(),
                     'label' => $date->format('M j'),
+                    'weekday' => $date->format('D'),
                     'minutes' => $dayActivities->sum(
                         fn (Activity $activity) => (int) $activity->starts_at->diffInMinutes($activity->ends_at)
                     ),
@@ -89,6 +90,7 @@ class Activity extends Model
                 return [
                     'date' => $day['date'],
                     'label' => $day['label'],
+                    'weekday' => $day['weekday'],
                     'hours' => round($day['minutes'] / 60, 2),
                     'activities' => $day['activities'],
                     'rollingAverage' => round($window->avg('minutes') / 60, 2),

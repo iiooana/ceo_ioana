@@ -65,7 +65,7 @@ class GraphController extends Controller
     }
 
     /**
-     * @param  list<array{date: string, label: string, hours: float, activities: int, rollingAverage: float}>  $days
+     * @param  list<array{date: string, label: string, weekday: string, hours: float, activities: int, rollingAverage: float}>  $days
      * @return array{totalHours: float, averageHours: float, totalActivities: int, averageActivities: float, busiestDay: ?array{label: string, hours: float}}
      */
     private function summary(array $days): array

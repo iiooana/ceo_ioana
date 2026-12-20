@@ -132,6 +132,36 @@ function PeakLabel({ x, y, width, value, index, peakIndex, format }) {
     );
 }
 
+function DayTick({ x, y, payload, data, labelEvery }) {
+    const day = data[payload.index];
+
+    if (!day) {
+        return null;
+    }
+
+    const weekend = day.weekday === 'Sat' || day.weekday === 'Sun';
+
+    return (
+        <g>
+            {payload.index % labelEvery === 0 && (
+                <text x={x} y={y + 12} textAnchor="middle" fontSize={11} fill={viz.inkSecondary}>
+                    {day.label}
+                </text>
+            )}
+            <text
+                x={x}
+                y={y + 26}
+                textAnchor="middle"
+                fontSize={10}
+                fontWeight={weekend ? 700 : 400}
+                fill={weekend ? viz.ink : viz.axis}
+            >
+                {day.weekday.charAt(0)}
+            </text>
+        </g>
+    );
+}
+
 function StatTile({ label, value, hint }) {
     return (
         <div className="w-44 rounded-md border border-gray-200 bg-white px-3 py-2">
@@ -297,7 +327,13 @@ export default function Index({ filters, days, summary, routine, routineSummary 
                     <ChartCard title="Hours worked per day" subtitle="Total duration of completed activities, by day">
                         <BarChart data={days} margin={{ top: 20, right: 16, bottom: 0, left: 0 }} barCategoryGap={2}>
                             <CartesianGrid stroke={viz.grid} vertical={false} />
-                            <XAxis dataKey="label" interval={tickInterval} minTickGap={16} {...axisProps} />
+                            <XAxis
+                                dataKey="label"
+                                interval={0}
+                                height={34}
+                                {...axisProps}
+                                tick={<DayTick data={days} labelEvery={tickInterval + 1} />}
+                            />
                             <YAxis width={44} unit="h" {...axisProps} />
                             <Tooltip
                                 cursor={{ fill: 'rgba(11,11,11,0.04)' }}
@@ -328,7 +364,13 @@ export default function Index({ filters, days, summary, routine, routineSummary 
                     <ChartCard title="Activities completed per day" subtitle="Activities with a start and an end time, by day">
                         <BarChart data={days} margin={{ top: 20, right: 16, bottom: 0, left: 0 }} barCategoryGap={2}>
                             <CartesianGrid stroke={viz.grid} vertical={false} />
-                            <XAxis dataKey="label" interval={tickInterval} minTickGap={16} {...axisProps} />
+                            <XAxis
+                                dataKey="label"
+                                interval={0}
+                                height={34}
+                                {...axisProps}
+                                tick={<DayTick data={days} labelEvery={tickInterval + 1} />}
+                            />
                             <YAxis width={44} allowDecimals={false} {...axisProps} />
                             <Tooltip
                                 cursor={{ fill: 'rgba(11,11,11,0.04)' }}
@@ -368,7 +410,13 @@ export default function Index({ filters, days, summary, routine, routineSummary 
                     >
                         <LineChart data={days} margin={{ top: 20, right: 56, bottom: 0, left: 0 }}>
                             <CartesianGrid stroke={viz.grid} vertical={false} />
-                            <XAxis dataKey="label" interval={tickInterval} minTickGap={16} {...axisProps} />
+                            <XAxis
+                                dataKey="label"
+                                interval={0}
+                                height={34}
+                                {...axisProps}
+                                tick={<DayTick data={days} labelEvery={tickInterval + 1} />}
+                            />
                             <YAxis width={44} unit="h" {...axisProps} />
                             <Tooltip
                                 cursor={{ stroke: viz.axis, strokeWidth: 1 }}
@@ -469,7 +517,13 @@ export default function Index({ filters, days, summary, routine, routineSummary 
                                 </linearGradient>
                             </defs>
                             <CartesianGrid stroke={viz.grid} vertical={false} />
-                            <XAxis dataKey="label" interval={tickInterval} minTickGap={16} {...axisProps} />
+                            <XAxis
+                                dataKey="label"
+                                interval={0}
+                                height={34}
+                                {...axisProps}
+                                tick={<DayTick data={routine} labelEvery={tickInterval + 1} />}
+                            />
                             <YAxis
                                 width={52}
                                 domain={clockDomain}
@@ -524,7 +578,13 @@ export default function Index({ filters, days, summary, routine, routineSummary 
                     >
                         <LineChart data={routine} margin={{ top: 20, right: 16, bottom: 0, left: 0 }}>
                             <CartesianGrid stroke={viz.grid} vertical={false} />
-                            <XAxis dataKey="label" interval={tickInterval} minTickGap={16} {...axisProps} />
+                            <XAxis
+                                dataKey="label"
+                                interval={0}
+                                height={34}
+                                {...axisProps}
+                                tick={<DayTick data={routine} labelEvery={tickInterval + 1} />}
+                            />
                             <YAxis
                                 width={52}
                                 domain={clockDomain}

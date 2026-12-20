@@ -10,6 +10,19 @@ function toggleTrack(habitId, date, trackId) {
         router.post('/track-habits', { habit_id: habitId, date }, { preserveScroll: true });
     }
 }
+const weekdayInitials = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+
+function dayHeading(date) {
+    const [year, month, day] = date.split('-').map(Number);
+    const weekday = new Date(year, month - 1, day).getDay();
+
+    return {
+        day,
+        initial: weekdayInitials[weekday],
+        weekend: weekday === 0 || weekday === 6,
+    };
+}
+
 function HabitGrid({ days, habitGrid }) {
 
     function hoverRow(habitId,container)
@@ -35,11 +48,25 @@ function HabitGrid({ days, habitGrid }) {
                 <thead>
                     <tr>
                         <th className="sticky left-0 bg-white p-2 text-left text-sm font-medium text-gray-500">Habit</th>
-                        {days.map((date) => (
-                            <th key={date} className="p-1 text-xs font-medium text-gray-500">
-                                {new Date(date).getDate()}
-                            </th>
-                        ))}
+                        {days.map((date) => {
+                            const { day, initial, weekend } = dayHeading(date);
+
+                            return (
+                                <th
+                                    key={date}
+                                    className={`p-1 text-xs font-medium ${weekend ? 'text-gray-900' : 'text-gray-500'}`}
+                                >
+                                    <span
+                                        className={`block text-[10px] leading-tight ${
+                                            weekend ? 'font-bold text-gray-900' : 'font-normal text-gray-400'
+                                        }`}
+                                    >
+                                        {initial}
+                                    </span>
+                                    {day}
+                                </th>
+                            );
+                        })}
                         <th className="p-2 text-xs font-medium text-gray-500">Total</th>
                     </tr>
                 </thead>
