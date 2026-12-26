@@ -35,9 +35,9 @@
     "semantic_hash": "46547d0b05268594b933d763f5350dd5"
   },
   "bootstrap/app.php": {
-    "mtime": 1779750712.0,
-    "ast_hash": "1af409508a89bf168e42816535a9503b",
-    "semantic_hash": "1af409508a89bf168e42816535a9503b"
+    "mtime": 1785244091.8253045,
+    "ast_hash": "30247df6e431e355b7fb1345481b54ba",
+    "semantic_hash": ""
   },
   "bootstrap/providers.php": {
     "mtime": 1779750712.0,
@@ -50,9 +50,9 @@
     "semantic_hash": "23e882d491a2e002004e70485d8607dd"
   },
   "config/app.php": {
-    "mtime": 1779750712.0,
-    "ast_hash": "276578ad68424be59d0998379ae7d4cb",
-    "semantic_hash": "276578ad68424be59d0998379ae7d4cb"
+    "mtime": 1785244155.0337892,
+    "ast_hash": "cd6d79e26c0a8f8a0e62d5d7f35e2e20",
+    "semantic_hash": ""
   },
   "config/auth.php": {
     "mtime": 1779750712.0,
@@ -125,9 +125,9 @@
     "semantic_hash": "ab1e985d74209458e33e0f4eb89fb77e"
   },
   "package.json": {
-    "mtime": 1785240356.6340935,
-    "ast_hash": "8ae76a2208421488b23f7b2a423f4de0",
-    "semantic_hash": "8ae76a2208421488b23f7b2a423f4de0"
+    "mtime": 1797765600.4548097,
+    "ast_hash": "e1e5303908814870cc38a389d0864ddb",
+    "semantic_hash": ""
   },
   "public/index.php": {
     "mtime": 1779750712.0,
@@ -135,9 +135,9 @@
     "semantic_hash": "d8eda274115af5fd2aaa8230af329ef7"
   },
   "resources/views/app.blade.php": {
-    "mtime": 1785240623.0373323,
-    "ast_hash": "36b0c51bd896a416908eca7d0a7bc636",
-    "semantic_hash": "36b0c51bd896a416908eca7d0a7bc636"
+    "mtime": 1785242731.8790615,
+    "ast_hash": "e0b9f9c70a86540e05c79549ec1fb7dc",
+    "semantic_hash": ""
   },
   "routes/console.php": {
     "mtime": 1779750712.0,
@@ -145,9 +145,9 @@
     "semantic_hash": "3c6ce2e6d16444282b24a9aa63885563"
   },
   "routes/web.php": {
-    "mtime": 1785241322.0062344,
-    "ast_hash": "c543781af37a8a753fbf712c66e7cb24",
-    "semantic_hash": "c543781af37a8a753fbf712c66e7cb24"
+    "mtime": 1798315218.6669393,
+    "ast_hash": "454c4939050c8c93decfbaec545cf698",
+    "semantic_hash": ""
   },
   "tests/Feature/ExampleTest.php": {
     "mtime": 1779750712.0,
@@ -165,9 +165,9 @@
     "semantic_hash": "3f679e9508c834f0ad95943455fcd836"
   },
   "vite.config.js": {
-    "mtime": 1785240573.0399,
-    "ast_hash": "ef85339e0ab21ef4018a41d79f648509",
-    "semantic_hash": "ef85339e0ab21ef4018a41d79f648509"
+    "mtime": 1793181741.1235516,
+    "ast_hash": "42e186ac3bbe0db430abd088800fd77a",
+    "semantic_hash": ""
   },
   ".ai/skills/deploying-laravel-cloud/SKILL.md": {
     "mtime": 1785228803.0089428,
@@ -348,5 +348,140 @@
     "mtime": 1779750712.0,
     "ast_hash": "b6216d61c03e6ce0c9aea6ca7808f7ca",
     "semantic_hash": "b6216d61c03e6ce0c9aea6ca7808f7ca"
+  },
+  "app/Http/Controllers/ActivityController.php": {
+    "mtime": 1798315245.901336,
+    "ast_hash": "a9bfe1f6d9667115e146433f10b077e8",
+    "semantic_hash": ""
+  },
+  "app/Http/Controllers/GoalController.php": {
+    "mtime": 1798315211.3253896,
+    "ast_hash": "084c91f00c61a117d87be588ff3310fb",
+    "semantic_hash": ""
+  },
+  "app/Http/Controllers/GraphController.php": {
+    "mtime": 1797774934.641133,
+    "ast_hash": "da1def9bd9ce4c58741194b358adf633",
+    "semantic_hash": ""
+  },
+  "app/Http/Controllers/HabitController.php": {
+    "mtime": 1798315725.7409172,
+    "ast_hash": "55a499f2b7e0c006c6623b29a74094d0",
+    "semantic_hash": ""
+  },
+  "app/Http/Controllers/TrackHabitController.php": {
+    "mtime": 1786570763.5815449,
+    "ast_hash": "75b88c21828d44ad681d6480d28c206d",
+    "semantic_hash": ""
+  },
+  "app/Http/Middleware/HandleInertiaRequests.php": {
+    "mtime": 1785244080.8643777,
+    "ast_hash": "c3024e7da4621d137cba114e873e3e06",
+    "semantic_hash": ""
+  },
+  "app/Models/Activity.php": {
+    "mtime": 1798315166.201143,
+    "ast_hash": "17eed7134c4f4a5be2c9219830b93fcc",
+    "semantic_hash": ""
+  },
+  "app/Models/Goal.php": {
+    "mtime": 1798315157.4379563,
+    "ast_hash": "16147916e60b26086973acf79b0a3b8e",
+    "semantic_hash": ""
+  },
+  "app/Models/Habit.php": {
+    "mtime": 1798315725.741645,
+    "ast_hash": "8f3c607cd24ca0ffb37e8305502daf8e",
+    "semantic_hash": ""
+  },
+  "app/Models/TrackHabit.php": {
+    "mtime": 1786570741.910021,
+    "ast_hash": "38d125943444e7c3454bc49f6e65647d",
+    "semantic_hash": ""
+  },
+  "database/factories/ActivityFactory.php": {
+    "mtime": 1785241911.993011,
+    "ast_hash": "4165b7822b8e5444932e575e42709b6e",
+    "semantic_hash": ""
+  },
+  "database/factories/GoalFactory.php": {
+    "mtime": 1798315224.777485,
+    "ast_hash": "815cdab89155b2d151115140b9e185e6",
+    "semantic_hash": ""
+  },
+  "database/migrations/2026_07_28_120000_create_activities_table.php": {
+    "mtime": 1785243347.125662,
+    "ast_hash": "a083ec30abc07327e48227027966ca7d",
+    "semantic_hash": ""
+  },
+  "database/migrations/2026_08_12_175547_create_habits_table.php": {
+    "mtime": 1798315725.7422392,
+    "ast_hash": "b5c61fe517d9db3a9acf0042a67ff99f",
+    "semantic_hash": ""
+  },
+  "database/migrations/2026_08_12_233236_create_track_habits_table.php": {
+    "mtime": 1786570413.4668221,
+    "ast_hash": "f46f8a75b671118822c42a7c1ea22a26",
+    "semantic_hash": ""
+  },
+  "database/migrations/2026_12_26_090000_create_goals_table.php": {
+    "mtime": 1798314052.611388,
+    "ast_hash": "a35afa49b075a0eb467d360c7ea75b3b",
+    "semantic_hash": ""
+  },
+  "database/migrations/2026_12_26_090100_add_goal_id_to_activities_table.php": {
+    "mtime": 1798314057.101671,
+    "ast_hash": "8cb8b83b572b5bd91519e2ed5fbd161d",
+    "semantic_hash": ""
+  },
+  "resources/js/Components/HoursStats.jsx": {
+    "mtime": 1793181660.9047976,
+    "ast_hash": "67befaff7b4fd611a1374a95c2d1f4d9",
+    "semantic_hash": ""
+  },
+  "resources/js/Layouts/AppLayout.jsx": {
+    "mtime": 1798315347.4728541,
+    "ast_hash": "ed503362cd71a0a49d14432b4a00e31c",
+    "semantic_hash": ""
+  },
+  "resources/js/Pages/Activities/Index.jsx": {
+    "mtime": 1798315344.3849936,
+    "ast_hash": "065ae1f4554969ba61fde03ab61fca9c",
+    "semantic_hash": ""
+  },
+  "resources/js/Pages/Dashboard.jsx": {
+    "mtime": 1797775069.0830355,
+    "ast_hash": "ce011ab4fb9106860941475efc826428",
+    "semantic_hash": ""
+  },
+  "resources/js/Pages/Goals/Index.jsx": {
+    "mtime": 1798315639.598391,
+    "ast_hash": "a8e271c5b02fd497f0d71b04fb5a6128",
+    "semantic_hash": ""
+  },
+  "resources/js/Pages/Graphs/Index.jsx": {
+    "mtime": 1797774962.053206,
+    "ast_hash": "8a84b1dfffccf0d742cbe125456634fa",
+    "semantic_hash": ""
+  },
+  "resources/js/Pages/Habits/Index.jsx": {
+    "mtime": 1797766713.685869,
+    "ast_hash": "dd58b3800747b181c57bba904a4fe442",
+    "semantic_hash": ""
+  },
+  "resources/js/Utils/colorShades.js": {
+    "mtime": 1797766662.6624422,
+    "ast_hash": "a3ef32bd0ac3a1775c8d6ee1580f4475",
+    "semantic_hash": ""
+  },
+  "resources/js/Utils/toDatetimeLocalValue.js": {
+    "mtime": 1786554914.6039627,
+    "ast_hash": "0fa2577cacccf36f7e2a33f746e4d78d",
+    "semantic_hash": ""
+  },
+  "resources/js/app.jsx": {
+    "mtime": 1785240618.065594,
+    "ast_hash": "79b527b857fa46eb8bab54799ed78e80",
+    "semantic_hash": ""
   }
 }

@@ -30,8 +30,9 @@ function formatDuration(startsAt, endsAt) {
     return `${hours}h ${remainingMinutes}m`;
 }
 
-function ActivityForm({ activity, onCancel }) {
+function ActivityForm({ activity, goals, onCancel }) {
     const { data, setData, post, put, processing, errors, reset } = useForm({
+        goal_id: activity?.goal_id ?? '',
         title: activity?.title ?? '',
         description: activity?.description ?? '',
         starts_at: toDatetimeLocalValue(activity ? new Date(activity.starts_at) : new Date()),
@@ -74,6 +75,26 @@ function ActivityForm({ activity, onCancel }) {
                     className="mt-1"
                 />
                 {errors.title && <p className="mt-1 error">{errors.title}</p>}
+            </div>
+
+            <div>
+                <label htmlFor="goal_id" className="block text-sm font-medium text-gray-700">
+                    Goal
+                </label>
+                <select
+                    id="goal_id"
+                    value={data.goal_id ?? ''}
+                    onChange={(e) => setData('goal_id', e.target.value)}
+                    className="mt-1"
+                >
+                    <option value="">No goal</option>
+                    {goals.map((goal) => (
+                        <option key={goal.id} value={goal.id}>
+                            {goal.name}
+                        </option>
+                    ))}
+                </select>
+                {errors.goal_id && <p className="mt-1 error">{errors.goal_id}</p>}
             </div>
 
             <div>
@@ -138,7 +159,7 @@ function ActivityForm({ activity, onCancel }) {
     );
 }
 
-export default function Index({ activities, hoursStats }) {
+export default function Index({ activities, hoursStats, goals }) {
     const { timezone } = usePage().props;
     const [showForm, setShowForm] = useState(false);
     const [editingActivity, setEditingActivity] = useState(null);
@@ -183,7 +204,7 @@ export default function Index({ activities, hoursStats }) {
 
             <HoursStats stats={hoursStats} className="mt-2" />
 
-            {showForm && !editingActivity && <ActivityForm onCancel={closeForm} />}
+            {showForm && !editingActivity && <ActivityForm goals={goals} onCancel={closeForm} />}
 
             {activities.length === 0 ? (
                 <p className="mt-4">No activities yet.</p>
@@ -198,11 +219,18 @@ export default function Index({ activities, hoursStats }) {
                             :
                             ''}`}>
                             {editingActivity?.id === activity.id ? (
-                                <ActivityForm activity={activity} onCancel={closeForm} />
+                                <ActivityForm activity={activity} goals={goals} onCancel={closeForm} />
                             ) : (
                             <>
                             <div className="flex items-baseline justify-between">
-                                <h2 className="font-medium text-gray-900">{activity.title}</h2>
+                                <h2 className="flex items-baseline gap-2 font-medium text-gray-900">
+                                    {activity.title}
+                                    {activity.goal_id && (
+                                        <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-medium text-indigo-700">
+                                            {goals.find((goal) => goal.id === activity.goal_id)?.name}
+                                        </span>
+                                    )}
+                                </h2>
                                 <div className="flex items-center gap-3">
                                     <span className="text-sm text-gray-500">
                                         {formatDateTime(activity.starts_at, timezone)} &ndash;{' '}

@@ -3,8 +3,9 @@ import { Link, usePage } from '@inertiajs/react';
 const navigation = [
     { name: 'Dashboard', href: '/' },
     { name: 'Activities', href: '/activities' },
+    { name: 'Graphs', href: '/graphs'},
+    { name: 'Goals', href: '/goals'},
     { name: 'Habits', href: '/habits'},
-    { name: 'Graphs', href: '/graphs'}
 ];
 
 export default function AppLayout({ children }) {

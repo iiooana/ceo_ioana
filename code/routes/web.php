@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ActivityController;
+use App\Http\Controllers\GoalController;
 use App\Http\Controllers\GraphController;
 use App\Http\Controllers\HabitController;
 use App\Http\Controllers\TrackHabitController;
@@ -75,6 +76,8 @@ Route::get('/', function () {
 Route::get('graphs', [GraphController::class, 'index'])->name('graphs.index');
 
 Route::resource('activities', ActivityController::class)->only(['index', 'store', 'update']);
+Route::put('goals/reorder', [GoalController::class, 'reorder'])->name('goals.reorder');
+Route::resource('goals', GoalController::class)->only(['index', 'store', 'update']);
 Route::put('habits/reorder', [HabitController::class, 'reorder'])->name('habits.reorder');
 Route::put('habits/recolor', [HabitController::class, 'recolor'])->name('habits.recolor');
 Route::resource('habits', HabitController::class)->only(['index', 'store', 'update']);

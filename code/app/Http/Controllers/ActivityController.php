@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Activity;
+use App\Models\Goal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -18,6 +19,7 @@ class ActivityController extends Controller
         return Inertia::render('Activities/Index', [
             'activities' => Activity::orderBy('starts_at', 'desc')->limit(25)->get(),
             'hoursStats' => Activity::hoursStats(),
+            'goals' => Goal::orderBy('is_archived')->orderBy('order')->get(['id', 'name']),
         ]);
     }
 
@@ -62,11 +64,12 @@ class ActivityController extends Controller
     }
 
     /**
-     * @return array{title: string, description: ?string, starts_at: string, ends_at: ?string}
+     * @return array{goal_id: ?int, title: string, description: ?string, starts_at: string, ends_at: ?string}
      */
     private function validated(Request $request): array
     {
         return $request->validate([
+            'goal_id' => ['nullable', 'integer', 'exists:goals,id'],
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
             'starts_at' => ['required', 'date'],
