@@ -2,35 +2,52 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Activity;
 use App\Models\Goal;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class GoalController extends Controller
 {
+    private const SORTS = ['order', 'updated', 'created'];
+
+    private const STATUSES = ['active', 'completed', 'archived', 'archived_completed'];
+
     public function index(Request $request): Response
     {
         $filters = $request->validate([
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
-            'archived' => ['nullable', 'boolean'],
-            'completed' => ['nullable', 'boolean'],
+            'status' => ['nullable', 'array'],
+            'status.*' => [Rule::in(self::STATUSES)],
+            'sort' => ['nullable', Rule::in(self::SORTS)],
+            'goal' => ['nullable', 'integer', 'exists:goals,id'],
+            'goal_id' => ['nullable', 'integer', 'exists:goals,id'],
         ]);
 
-        $showArchived = $request->boolean('archived');
-        $showCompleted = $request->boolean('completed');
+        $statuses = array_values(array_unique($filters['status'] ?? ['active']));
+        $sort = $filters['sort'] ?? 'order';
+        $goalId = $filters['goal_id'] ?? null;
 
         $goals = Goal::query()
-            ->overlapping($filters['from'] ?? null, $filters['to'] ?? null)
-            ->when(! $showArchived, fn (Builder $query) => $query->where('is_archived', false))
-            ->when(! $showCompleted, fn (Builder $query) => $query->whereNull('completed_at'))
+            ->when($goalId,
+                fn (Builder $query) => $query->whereKey($goalId),
+                fn (Builder $query) => $query
+                    ->overlapping($filters['from'] ?? null, $filters['to'] ?? null)
+                    ->where(function (Builder $query) use ($statuses) {
+                        foreach ($statuses as $status) {
+                            $query->orWhere(fn (Builder $query) => $this->applyStatus($query, $status));
+                        }
+                    }))
             ->withCount('activities')
-            ->with(['activities' => fn ($query) => $query->whereNotNull(['starts_at', 'ends_at'])])
-            ->orderBy('order')
-            ->orderBy('created_at', 'desc')
+            ->with(['activities' => fn ($query) => $query->orderBy('starts_at', 'desc')])
+            ->when($sort === 'order', fn (Builder $query) => $query->orderBy('order')->orderBy('created_at', 'desc'))
+            ->when($sort === 'updated', fn (Builder $query) => $query->orderBy('updated_at', 'desc'))
+            ->when($sort === 'created', fn (Builder $query) => $query->orderBy('created_at', 'desc'))
             ->get()
             ->map(fn (Goal $goal) => [
                 'id' => $goal->id,
@@ -44,6 +61,8 @@ class GoalController extends Controller
                 'estimated_duration' => $goal->estimated_duration,
                 'activities_count' => $goal->activities_count,
                 'tracked_duration' => $goal->trackedMinutes(),
+                'created_at' => $goal->created_at,
+                'updated_at' => $goal->updated_at,
             ]);
 
         return Inertia::render('Goals/Index', [
@@ -51,9 +70,17 @@ class GoalController extends Controller
             'filters' => [
                 'from' => $filters['from'] ?? '',
                 'to' => $filters['to'] ?? '',
-                'archived' => $showArchived,
-                'completed' => $showCompleted,
+                'status' => $statuses,
+                'sort' => $sort,
+                'goal_id' => $goalId,
             ],
+            'statuses' => self::STATUSES,
+            'goalActivities' => Inertia::optional(fn () => Activity::where('goal_id', $filters['goal'] ?? 0)
+                ->orderBy('starts_at', 'desc')
+                ->get(['id', 'goal_id', 'title', 'description', 'starts_at', 'ends_at'])),
+            'goalOptions' => Inertia::optional(fn () => Goal::orderBy('is_archived')
+                ->orderBy('order')
+                ->get(['id', 'name'])),
         ]);
     }
 
@@ -81,11 +108,28 @@ class GoalController extends Controller
             'ids.*' => ['integer', 'exists:goals,id'],
         ]);
 
-        foreach ($validated['ids'] as $position => $id) {
-            Goal::whereKey($id)->update(['order' => $position + 1]);
-        }
+        $slots = Goal::whereIn('id', $validated['ids'])
+            ->orderBy('order')
+            ->pluck('order')
+            ->all();
+
+        Goal::withoutTimestamps(function () use ($validated, $slots) {
+            foreach ($validated['ids'] as $position => $id) {
+                Goal::whereKey($id)->update(['order' => $slots[$position] ?? $position + 1]);
+            }
+        });
 
         return redirect()->back();
+    }
+
+    private function applyStatus(Builder $query, string $status): Builder
+    {
+        return match ($status) {
+            'active' => $query->where('is_archived', false)->whereNull('completed_at'),
+            'completed' => $query->where('is_archived', false)->whereNotNull('completed_at'),
+            'archived' => $query->where('is_archived', true)->whereNull('completed_at'),
+            'archived_completed' => $query->where('is_archived', true)->whereNotNull('completed_at'),
+        };
     }
 
     /**

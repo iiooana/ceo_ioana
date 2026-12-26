@@ -12,9 +12,10 @@ function HoursStat({ label, hours, average }) {
     );
 }
 
-export default function HoursStats({ stats, className = '' }) {
+export default function HoursStats({ stats, className = '', children }) {
     return (
         <div className={`flex flex-wrap gap-3 ${className}`}>
+            {children}
             {stats.map((stat) => (
                 <HoursStat key={stat.label} label={stat.label} hours={stat.hours} average={stat.average} />
             ))}

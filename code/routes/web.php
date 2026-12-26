@@ -1,11 +1,15 @@
 <?php
 
 use App\Http\Controllers\ActivityController;
+use App\Http\Controllers\DiaryController;
 use App\Http\Controllers\GoalController;
 use App\Http\Controllers\GraphController;
 use App\Http\Controllers\HabitController;
+use App\Http\Controllers\QuestionComponentController;
+use App\Http\Controllers\QuestionController;
 use App\Http\Controllers\TrackHabitController;
 use App\Models\Activity;
+use App\Models\Diary;
 use App\Models\Habit;
 use App\Models\TrackHabit;
 use Illuminate\Support\Facades\Route;
@@ -65,7 +69,14 @@ Route::get('/', function () {
             ];
         });
 
+    $lastDiary = Diary::orderBy('date', 'desc')->first();
+
     return Inertia::render('Dashboard', [
+        'diary' => [
+            'last_date' => $lastDiary?->date->toDateString(),
+            'days_since' => $lastDiary ? (int) $lastDiary->date->diffInDays(today()) : null,
+            'today_id' => Diary::firstWhere('date', today())?->id,
+        ],
         'lastDays' => $lastDays,
         'hoursStats' => Activity::hoursStats(),
         'days' => $days,
@@ -76,6 +87,12 @@ Route::get('/', function () {
 Route::get('graphs', [GraphController::class, 'index'])->name('graphs.index');
 
 Route::resource('activities', ActivityController::class)->only(['index', 'store', 'update']);
+Route::get('diaries/questions', [QuestionComponentController::class, 'index'])->name('diaries.questions');
+Route::resource('diaries', DiaryController::class)->only(['index', 'show', 'store', 'update', 'destroy']);
+Route::put('question-components/reorder', [QuestionComponentController::class, 'reorder'])->name('question-components.reorder');
+Route::resource('question-components', QuestionComponentController::class)->only(['store', 'update']);
+Route::put('questions/reorder', [QuestionController::class, 'reorder'])->name('questions.reorder');
+Route::resource('questions', QuestionController::class)->only(['store', 'update']);
 Route::put('goals/reorder', [GoalController::class, 'reorder'])->name('goals.reorder');
 Route::resource('goals', GoalController::class)->only(['index', 'store', 'update']);
 Route::put('habits/reorder', [HabitController::class, 'reorder'])->name('habits.reorder');

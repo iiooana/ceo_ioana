@@ -6,6 +6,7 @@ const navigation = [
     { name: 'Graphs', href: '/graphs'},
     { name: 'Goals', href: '/goals'},
     { name: 'Habits', href: '/habits'},
+    { name: 'Diary', href: '/diaries'},
 ];
 
 export default function AppLayout({ children }) {

@@ -5,7 +5,9 @@ import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifi
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import AppLayout from '../../Layouts/AppLayout.jsx';
+import ActivityForm from '../../Components/ActivityForm.jsx';
 import { toDatetimeLocalValue, formatDateTime } from '../../Utils/toDatetimeLocalValue.js';
+import { useUnsavedChangesWarning } from '../../Utils/useUnsavedChangesWarning.js';
 
 function formatMinutes(minutes) {
     if (!minutes) {
@@ -47,19 +49,30 @@ function combineDateTime(date, time, defaultTime) {
     return date ? `${date}T${time || defaultTime}` : null;
 }
 
-function FilterBar({ filters }) {
+const STATUS_LABELS = {
+    active: 'Active',
+    completed: 'Completed',
+    archived: 'Archived',
+    archived_completed: 'Archived + completed',
+};
+
+function FilterBar({ filters, statuses }) {
     const { errors } = usePage().props;
     const [from, setFrom] = useState(filters.from ? toDateValue(filters.from) : '');
     const [to, setTo] = useState(filters.to ? toDateValue(filters.to) : '');
 
+    const selected = filters.status;
+    const showsAll = statuses.every((status) => selected.includes(status));
+
     function applyFilters(changes) {
-        const next = { from, to, archived: filters.archived, completed: filters.completed, ...changes };
+        const next = { from, to, status: selected, sort: filters.sort, ...changes };
 
         router.get('/goals', {
+            goal_id: undefined,
             from: next.from || undefined,
             to: next.to || undefined,
-            archived: next.archived || undefined,
-            completed: next.completed || undefined,
+            status: next.status.length === 1 && next.status[0] === 'active' ? undefined : next.status,
+            sort: next.sort === 'order' ? undefined : next.sort,
         }, {
             preserveScroll: true,
             preserveState: true,
@@ -67,11 +80,28 @@ function FilterBar({ filters }) {
         });
     }
 
+    function toggleStatus(status) {
+        const next = selected.includes(status)
+            ? selected.filter((value) => value !== status)
+            : [...selected, status];
+
+        applyFilters({ status: next.length === 0 ? ['active'] : next });
+    }
+
     function reset() {
         setFrom('');
         setTo('');
 
         router.get('/goals', {}, { preserveScroll: true, preserveState: true, replace: true });
+    }
+
+    if (filters.goal_id) {
+        return (
+            <div className="my-4 flex flex-wrap items-center justify-between gap-4 rounded-md border border-indigo-200 bg-indigo-50 p-4">
+                <p className="text-sm text-indigo-800">Showing a single goal, linked from an activity.</p>
+                <button type="button" className="chip" onClick={reset}>Show all goals</button>
+            </div>
+        );
     }
 
     return (
@@ -98,19 +128,36 @@ function FilterBar({ filters }) {
                        className="mt-1"/>
             </div>
 
-            <label htmlFor="archived" className="flex items-center gap-2">
-                <input id="archived" type="checkbox"
-                       checked={filters.archived}
-                       onChange={(e) => applyFilters({ archived: e.target.checked })}/>
-                Show archived
-            </label>
+            <div>
+                <label htmlFor="sort" className="block">Sort by</label>
+                <select id="sort"
+                        value={filters.sort}
+                        onChange={(e) => applyFilters({ sort: e.target.value })}
+                        className="mt-1">
+                    <option value="order">My order</option>
+                    <option value="updated">Last updated</option>
+                    <option value="created">Last created</option>
+                </select>
+            </div>
 
-            <label htmlFor="completed" className="flex items-center gap-2">
-                <input id="completed" type="checkbox"
-                       checked={filters.completed}
-                       onChange={(e) => applyFilters({ completed: e.target.checked })}/>
-                Show completed
-            </label>
+            <div>
+                <span className="block text-sm font-medium text-gray-700">Status (any of)</span>
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <button type="button"
+                            className={`chip ${showsAll ? 'chip-on' : ''}`}
+                            onClick={() => applyFilters({ status: showsAll ? ['active'] : statuses })}>
+                        All
+                    </button>
+
+                    {statuses.map((status) => (
+                        <button key={status} type="button"
+                                className={`chip ${selected.includes(status) ? 'chip-on' : ''}`}
+                                onClick={() => toggleStatus(status)}>
+                            {STATUS_LABELS[status]}
+                        </button>
+                    ))}
+                </div>
+            </div>
 
             <button type="button" onClick={reset} className="transparent ml-auto">Reset</button>
 
@@ -125,7 +172,7 @@ function GoalForm({ goal, onCancel }) {
     const startsAt = splitDateTime(goal?.starts_at, DEFAULT_STARTS_TIME);
     const endsAt = splitDateTime(goal?.ends_at, DEFAULT_ENDS_TIME);
 
-    const { data, setData, post, put, processing, errors, reset, transform } = useForm({
+    const { data, setData, post, put, processing, errors, reset, transform, isDirty } = useForm({
         name: goal?.name ?? '',
         description: goal?.description ?? '',
         is_archived: goal?.is_archived ?? false,
@@ -144,6 +191,8 @@ function GoalForm({ goal, onCancel }) {
         ends_at: combineDateTime(ends_date, ends_time, DEFAULT_ENDS_TIME),
         estimated_duration: estimated_duration === '' ? null : Math.round(Number(estimated_duration) * 60),
     }));
+
+    useUnsavedChangesWarning(isDirty && !processing);
 
     function submit(e) {
         e.preventDefault();
@@ -254,19 +303,118 @@ function GoalForm({ goal, onCancel }) {
     );
 }
 
+function formatCountdown(minutes) {
+    const days = Math.floor(minutes / 1440);
+    const hours = Math.floor((minutes % 1440) / 60);
+
+    if (days > 0) {
+        return `${days}d ${hours}h`;
+    }
+
+    if (hours > 0) {
+        return `${hours}h ${minutes % 60}m`;
+    }
+
+    return `${minutes}m`;
+}
+
+function formatPeriod(startsAt, endsAt, timezone, now) {
+    const start = startsAt ? new Date(startsAt) : null;
+    const end = endsAt ? new Date(endsAt) : null;
+
+    if (!start && !end) {
+        return 'No dates';
+    }
+
+    const day = (date) => date.toLocaleDateString(undefined, {
+        timeZone: timezone,
+        day: '2-digit',
+        month: 'short',
+        ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
+    });
+    const time = (date) => date.toLocaleTimeString(undefined, {
+        timeZone: timezone,
+        hour: '2-digit',
+        minute: '2-digit',
+    });
+
+    if (start && end) {
+        return day(start) === day(end)
+            ? `${day(start)}, ${time(start)} – ${time(end)}`
+            : `${day(start)} ${time(start)} → ${day(end)} ${time(end)}`;
+    }
+
+    return start ? `From ${day(start)} ${time(start)}` : `Until ${day(end)} ${time(end)}`;
+}
+
+function formatAge(value, now) {
+    if (!value) {
+        return '—';
+    }
+
+    const minutes = Math.max(0, Math.round((now - new Date(value)) / 60000));
+
+    if (minutes < 1) {
+        return 'just now';
+    }
+
+    return `${formatCountdown(minutes)} ago`;
+}
+
+function TimeTag({ goal, now }) {
+    if (goal.completed_at) {
+        return null;
+    }
+
+    const startsAt = goal.starts_at ? new Date(goal.starts_at) : null;
+    const endsAt = goal.ends_at ? new Date(goal.ends_at) : null;
+    const className = 'rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap';
+
+    if (startsAt && startsAt > now) {
+        return (
+            <span className={`${className} bg-sky-100 text-sky-700`}>
+                Starts in {formatCountdown(Math.round((startsAt - now) / 60000))}
+            </span>
+        );
+    }
+
+    if (endsAt && endsAt > now) {
+        return (
+            <span className={`${className} bg-indigo-100 text-indigo-700`}>
+                {formatCountdown(Math.round((endsAt - now) / 60000))} left
+            </span>
+        );
+    }
+
+    if (endsAt) {
+        return (
+            <span className={`${className} bg-red-100 text-red-700`}>
+                ⚠ Time finished {formatCountdown(Math.round((now - endsAt) / 60000))} ago
+            </span>
+        );
+    }
+
+    return null;
+}
+
 function DurationBar({ goal }) {
     if (!goal.estimated_duration) {
-        return <span className="text-sm text-gray-500">{formatMinutes(goal.tracked_duration)} tracked</span>;
+        return <div className="w-40 text-sm text-gray-600">{formatMinutes(goal.tracked_duration)}</div>;
     }
 
     const percentage = Math.min(100, Math.round((goal.tracked_duration / goal.estimated_duration) * 100));
     const isOver = goal.tracked_duration > goal.estimated_duration;
 
+    const exactPercentage = Math.round((goal.tracked_duration / goal.estimated_duration) * 100);
+
     return (
         <div className="w-40">
-            <div className="flex items-baseline justify-between text-sm text-gray-500">
+            <div className="flex items-baseline justify-between text-sm text-gray-600">
                 <span className={isOver ? 'font-medium text-amber-700' : undefined}>
                     {formatMinutes(goal.tracked_duration)}
+                </span>
+                <span className={`text-xs font-semibold ${isOver ? 'text-amber-700' : 'text-indigo-600'}`}>
+                    {exactPercentage}%
                 </span>
                 <span>{formatMinutes(goal.estimated_duration)}</span>
             </div>
@@ -278,8 +426,88 @@ function DurationBar({ goal }) {
     );
 }
 
-function SortableGoal({ goal, position, timezone, isEditing, onEdit, onCancelEdit, onChange }) {
-    const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: goal.id });
+function ActivitiesModal({ goal, activities, goalOptions, timezone, onClose, onSaved }) {
+    const [editingActivity, setEditingActivity] = useState(null);
+    const isLoading = activities === undefined || goalOptions === undefined;
+
+    return (
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-6"
+             onClick={onClose}>
+            <div className="w-full max-w-3xl rounded-lg bg-white shadow-xl" onClick={(e) => e.stopPropagation()}>
+                <div className="flex items-start justify-between gap-4 border-b border-gray-200 p-4">
+                    <div>
+                        <h2 className="text-lg font-medium text-gray-900">{goal.name}</h2>
+                        <p>{goal.activities_count} {goal.activities_count === 1 ? 'activity' : 'activities'}</p>
+                    </div>
+                    <button type="button" className="cancel" onClick={onClose}>Close</button>
+                </div>
+
+                <div className="max-h-[70vh] overflow-y-auto p-4">
+                    {isLoading && (
+                        <ul className="space-y-2">
+                            {[0, 1, 2].map((row) => (
+                                <li key={row} className="animate-pulse rounded-md border border-gray-200 p-4">
+                                    <div className="h-4 w-1/3 rounded bg-gray-200"/>
+                                    <div className="mt-2 h-3 w-1/2 rounded bg-gray-100"/>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+
+                    {!isLoading && activities.length === 0 && <p>No activities linked to this goal yet.</p>}
+
+                    {!isLoading && activities.length > 0 && (
+                        <ul className="divide-y divide-gray-200 rounded-md border border-gray-200">
+                            {activities.map((activity) => (
+                                <li key={activity.id} className="p-4">
+                                    {editingActivity?.id === activity.id ? (
+                                        <ActivityForm activity={activity}
+                                                      goals={goalOptions}
+                                                      submitOptions={{ preserveState: true, preserveScroll: true }}
+                                                      onSaved={onSaved}
+                                                      onCancel={() => setEditingActivity(null)}/>
+                                    ) : (
+                                        <>
+                                            <div className="flex items-baseline justify-between gap-4">
+                                                <h3 className="font-medium text-gray-900">{activity.title}</h3>
+                                                <div className="flex items-center gap-3">
+                                                    <span className="whitespace-nowrap text-sm text-gray-500">
+                                                        {formatDateTime(activity.starts_at, timezone)}
+                                                    </span>
+                                                    <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">
+                                                        {activity.ends_at
+                                                            ? formatMinutes(Math.round((new Date(activity.ends_at) - new Date(activity.starts_at)) / 60000))
+                                                            : 'running'}
+                                                    </span>
+                                                    <button type="button" className="action edit"
+                                                            onClick={() => setEditingActivity(activity)}>
+                                                        Edit
+                                                    </button>
+                                                </div>
+                                            </div>
+
+                                            {activity.description && (
+                                                <div className="mt-1 line-clamp-4 whitespace-pre-line text-sm text-gray-600">
+                                                    {activity.description}
+                                                </div>
+                                            )}
+                                        </>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+}
+
+function SortableGoal({ goal, position, timezone, now, canReorder, isEditing, onEdit, onCancelEdit, onChange, onShowActivities }) {
+    const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+        id: goal.id,
+        disabled: !canReorder,
+    });
 
     const style = {
         transform: CSS.Transform.toString(transform),
@@ -297,13 +525,15 @@ function SortableGoal({ goal, position, timezone, isEditing, onEdit, onCancelEdi
 
     return (
         <li ref={setNodeRef} style={style} className="bg-white px-4 py-2">
-            <div className="flex items-baseline justify-between gap-4">
-                <h3 className="flex items-baseline gap-2 font-medium text-gray-900">
-                    <button type="button" {...attributes} {...listeners}
-                            className="transparent cursor-grab touch-none px-1 text-gray-400 active:cursor-grabbing"
-                            aria-label={`Reorder ${goal.name}`}>
-                        ⠿
-                    </button>
+            <div className="flex items-start justify-between gap-4">
+                <h3 className="flex min-w-0 flex-1 flex-wrap items-baseline gap-2 pt-3 font-medium text-gray-900">
+                    {canReorder && (
+                        <button type="button" {...attributes} {...listeners}
+                                className="transparent cursor-grab touch-none px-1 text-gray-400 active:cursor-grabbing"
+                                aria-label={`Reorder ${goal.name}`}>
+                            ⠿
+                        </button>
+                    )}
                     {position}) {goal.name}
                     {goal.completed_at && (
                         <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700">Completed</span>
@@ -313,48 +543,91 @@ function SortableGoal({ goal, position, timezone, isEditing, onEdit, onCancelEdi
                     )}
                 </h3>
 
-                <div className="flex items-center gap-4">
-                    <span className="text-sm text-gray-500">
-                        {formatDateTime(goal.starts_at, timezone)} &ndash; {formatDateTime(goal.ends_at, timezone)}
-                    </span>
-                    <span className="text-sm text-gray-500">
-                        {goal.activities_count} {goal.activities_count === 1 ? 'activity' : 'activities'}
-                    </span>
-                    <DurationBar goal={goal}/>
-                    <button type="button" className="transparent"
-                            onClick={() => onChange(goal, { completed_at: goal.completed_at ? null : new Date().toISOString() })}>
-                        {goal.completed_at ? 'Reopen' : 'Complete'}
-                    </button>
-                    <button type="button" className="transparent"
-                            onClick={() => onChange(goal, { is_archived: !goal.is_archived })}>
-                        {goal.is_archived ? 'Unarchive' : 'Archive'}
-                    </button>
-                    <button type="button" onClick={() => onEdit(goal)} className="transparent p-2 text-black">Edit</button>
+                <div className="flex shrink-0 items-center divide-x divide-gray-200">
+                    <div className="w-24 px-4 text-right">
+                        <div className="text-[10px] uppercase tracking-wide text-gray-400">Activities</div>
+                        <button type="button"
+                                className="transparent text-sm"
+                                disabled={goal.activities_count === 0}
+                                onClick={() => onShowActivities(goal)}>
+                            {goal.activities_count}
+                        </button>
+                    </div>
+
+                    <div className="px-4">
+                        <div className="text-[10px] uppercase tracking-wide text-gray-400">Time</div>
+                        <DurationBar goal={goal}/>
+                    </div>
+
+                    <div className="w-28 px-4 text-right">
+                        <div className="text-[10px] uppercase tracking-wide text-gray-400">Updated</div>
+                        <div className="truncate text-sm text-gray-600"
+                             title={`Created ${formatDateTime(goal.created_at, timezone)}`}>
+                            {formatAge(goal.updated_at, now)}
+                        </div>
+                    </div>
+
+                    <div className="w-80 px-4 text-right">
+                        <div className="text-[10px] uppercase tracking-wide text-gray-400">Period</div>
+                        <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
+                            <span className="whitespace-nowrap text-sm text-gray-600"
+                                  title={`${formatDateTime(goal.starts_at, timezone)} – ${formatDateTime(goal.ends_at, timezone)}`}>
+                                {formatPeriod(goal.starts_at, goal.ends_at, timezone, now)}
+                            </span>
+                            <TimeTag goal={goal} now={now}/>
+                        </div>
+                    </div>
                 </div>
             </div>
 
+            <div className="mt-2 flex items-center justify-between gap-4 pl-8">
+                <div className="flex items-center gap-2">
+                    <button type="button" className="action archive"
+                            onClick={() => onChange(goal, { is_archived: !goal.is_archived })}>
+                        {goal.is_archived ? 'Unarchive' : 'Archive'}
+                    </button>
+                    <button type="button"
+                            className={`action ${goal.completed_at ? 'reopen' : 'complete'}`}
+                            onClick={() => onChange(goal, { completed_at: goal.completed_at ? null : new Date().toISOString() })}>
+                        {goal.completed_at ? 'Reopen' : 'Complete'}
+                    </button>
+                </div>
+
+                <button type="button" className="action edit" onClick={() => onEdit(goal)}>Edit</button>
+            </div>
+
             {goal.description && (
-                <div className="mt-1 line-clamp-4 whitespace-pre-line pl-8 text-sm text-gray-600">{goal.description}</div>
+                <div className="mt-2 line-clamp-4 whitespace-pre-line pl-8 text-sm text-gray-600">{goal.description}</div>
             )}
         </li>
     );
 }
 
-export default function Index({ goals, filters }) {
+export default function Index({ goals, filters, statuses, goalActivities, goalOptions }) {
     const { timezone } = usePage().props;
     const [showForm, setShowForm] = useState(false);
     const [editingGoal, setEditingGoal] = useState(null);
+    const [activitiesGoal, setActivitiesGoal] = useState(null);
     const [orderedGoals, setOrderedGoals] = useState(goals);
+    const [now, setNow] = useState(() => new Date());
 
     useEffect(() => setOrderedGoals(goals), [goals]);
+
+    useEffect(() => {
+        const intervalId = setInterval(() => setNow(new Date()), 60000);
+
+        return () => clearInterval(intervalId);
+    }, []);
 
     const sensors = useSensors(
         useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
         useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
     );
 
+    const canReorder = filters.sort === 'order';
+
     function handleDragEnd({ active, over }) {
-        if (!over || active.id === over.id) {
+        if (!canReorder || !over || active.id === over.id) {
             return;
         }
 
@@ -388,6 +661,23 @@ export default function Index({ goals, filters }) {
         });
     }
 
+    function loadActivities(goal) {
+        router.reload({
+            only: ['goalActivities', 'goalOptions'],
+            data: { goal: goal.id },
+            preserveUrl: true,
+        });
+    }
+
+    function showActivities(goal) {
+        setActivitiesGoal(goal);
+        loadActivities(goal);
+    }
+
+    function closeActivities() {
+        setActivitiesGoal(null);
+    }
+
     function openCreateForm() {
         setEditingGoal(null);
         setShowForm(true);
@@ -413,7 +703,7 @@ export default function Index({ goals, filters }) {
                 )}
             </div>
 
-            <FilterBar filters={filters}/>
+            <FilterBar filters={filters} statuses={statuses}/>
 
             {showForm && !editingGoal && <GoalForm onCancel={closeForm}/>}
 
@@ -430,14 +720,26 @@ export default function Index({ goals, filters }) {
                                               goal={goal}
                                               position={index + 1}
                                               timezone={timezone}
+                                              now={now}
+                                              canReorder={canReorder}
                                               isEditing={editingGoal?.id === goal.id}
                                               onEdit={openEditForm}
                                               onCancelEdit={closeForm}
+                                              onShowActivities={showActivities}
                                               onChange={changeGoal}/>
                             ))}
                         </ul>
                     </SortableContext>
                 </DndContext>
+            )}
+
+            {activitiesGoal && (
+                <ActivitiesModal goal={activitiesGoal}
+                                 activities={goalActivities}
+                                 goalOptions={goalOptions}
+                                 timezone={timezone}
+                                 onClose={closeActivities}
+                                 onSaved={() => loadActivities(activitiesGoal)}/>
             )}
         </AppLayout>
     );
