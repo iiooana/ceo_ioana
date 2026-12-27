@@ -19,6 +19,10 @@ class DiaryController extends Controller
 {
     private const STATUSES = ['active', 'deleted'];
 
+    private const PER_PAGE = 15;
+
+    private const DEFAULT_RANGE_DAYS = 14;
+
     public function index(Request $request): Response
     {
         $filters = $request->validate([
@@ -26,16 +30,26 @@ class DiaryController extends Controller
             'to' => ['nullable', 'date', 'after_or_equal:from'],
             'status' => ['nullable', 'array'],
             'status.*' => [Rule::in(self::STATUSES)],
+            'all' => ['nullable', 'boolean'],
         ]);
 
         $statuses = array_values(array_unique($filters['status'] ?? ['active']));
+
+        $from = $filters['from'] ?? null;
+        $to = $filters['to'] ?? null;
+        $showsAllTime = (bool) ($filters['all'] ?? false);
+        $usesDefaultRange = ! $showsAllTime && $from === null && $to === null;
+
+        if ($usesDefaultRange) {
+            $from = today()->subDays(self::DEFAULT_RANGE_DAYS - 1)->toDateString();
+        }
 
         $diaries = Diary::query()
             ->when(in_array('deleted', $statuses, true), fn (Builder $query) => in_array('active', $statuses, true)
                 ? $query->withTrashed()
                 : $query->onlyTrashed())
-            ->when($filters['from'] ?? null, fn (Builder $query, string $from) => $query->whereDate('date', '>=', $from))
-            ->when($filters['to'] ?? null, fn (Builder $query, string $to) => $query->whereDate('date', '<=', $to))
+            ->when($from, fn (Builder $query, string $date) => $query->whereDate('date', '>=', $date))
+            ->when($to, fn (Builder $query, string $date) => $query->whereDate('date', '<=', $date))
             ->with('questionComponents')
             ->withCount([
                 'questionComponents',
@@ -45,8 +59,9 @@ class DiaryController extends Controller
                 ),
             ])
             ->orderBy('date', 'desc')
-            ->get()
-            ->map(fn (Diary $diary) => [
+            ->paginate(self::PER_PAGE)
+            ->withQueryString()
+            ->through(fn (Diary $diary) => [
                 'id' => $diary->id,
                 'date' => $diary->date->toDateString(),
                 'description' => $diary->description,
@@ -61,11 +76,17 @@ class DiaryController extends Controller
             'diaries' => $diaries,
             'selectableComponents' => $this->selectableComponents(),
             'filters' => [
-                'from' => $filters['from'] ?? '',
-                'to' => $filters['to'] ?? '',
+                'from' => $from ?? '',
+                'to' => $to ?? '',
                 'status' => $statuses,
+                'range' => match (true) {
+                    $showsAllTime => 'all',
+                    $usesDefaultRange => 'default',
+                    default => 'custom',
+                },
             ],
             'statuses' => self::STATUSES,
+            'defaultRangeDays' => self::DEFAULT_RANGE_DAYS,
         ]);
     }
 
@@ -145,7 +166,7 @@ class DiaryController extends Controller
     {
         $diary->delete();
 
-        return redirect()->back();
+        return redirect()->route('diaries.index');
     }
 
     public function restore(int $diary): RedirectResponse

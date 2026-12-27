@@ -26,6 +26,12 @@ const FILTERS = [
     { value: 'all', label: 'All' },
 ];
 
+const SORTS = [
+    { value: 'order', label: 'Their order' },
+    { value: 'created', label: 'Newest first' },
+    { value: 'updated', label: 'Recently updated' },
+];
+
 function questionsForFilter(component, questions, filter) {
     if (filter === 'all' || (filter === 'archived' && component.is_archived)) {
         return questions;
@@ -44,6 +50,36 @@ function matchesFilter(component, filter) {
     }
 
     return !component.is_archived;
+}
+
+function normalise(value) {
+    return value.toLowerCase().trim();
+}
+
+function matchesSearch(component, search) {
+    return search === ''
+        || normalise(component.name).includes(search)
+        || component.questions.some((question) => normalise(question.question).includes(search));
+}
+
+function questionsForSearch(component, questions, search) {
+    if (search === '' || normalise(component.name).includes(search)) {
+        return questions;
+    }
+
+    return questions.filter((question) => normalise(question.question).includes(search));
+}
+
+function sortComponents(components, sort) {
+    if (sort === 'order') {
+        return components;
+    }
+
+    const field = sort === 'created' ? 'created_at' : 'updated_at';
+
+    return [...components].sort((a, b) => (
+        new Date(b[field] ?? 0) - new Date(a[field] ?? 0) || b.id - a.id
+    ));
 }
 
 function ComponentForm({ component, onCancel }) {
@@ -224,8 +260,11 @@ function SortableQuestion({ question, position, onEdit, onToggleArchive }) {
     );
 }
 
-function SortableComponent({ component, position, types, filter, isEditing, onEdit, onCancelEdit, onToggleArchive }) {
-    const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: component.id });
+function SortableComponent({ component, position, types, filter, search, draggable, isEditing, onEdit, onCancelEdit, onToggleArchive }) {
+    const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+        id: component.id,
+        disabled: !draggable,
+    });
     const [addingQuestion, setAddingQuestion] = useState(false);
     const [editingQuestion, setEditingQuestion] = useState(null);
     const [expanded, setExpanded] = useState(false);
@@ -272,8 +311,8 @@ function SortableComponent({ component, position, types, filter, isEditing, onEd
         }, { preserveScroll: true, preserveState: true });
     }
 
-    const filteredQuestions = questionsForFilter(component, orderedQuestions, filter);
-    const visibleQuestions = expanded ? filteredQuestions : filteredQuestions.slice(0, VISIBLE_QUESTIONS);
+    const filteredQuestions = questionsForSearch(component, questionsForFilter(component, orderedQuestions, filter), search);
+    const visibleQuestions = expanded || search !== '' ? filteredQuestions : filteredQuestions.slice(0, VISIBLE_QUESTIONS);
     const hiddenCount = filteredQuestions.length - visibleQuestions.length;
     const archivedQuestions = orderedQuestions.filter((question) => question.is_archived).length;
 
@@ -287,11 +326,13 @@ function SortableComponent({ component, position, types, filter, isEditing, onEd
             ) : (
                 <div className={`group flex items-center justify-between gap-3 border-b border-gray-100 px-4 py-3 ${component.is_archived ? 'bg-gray-50' : 'bg-white'}`}>
                     <h2 className="flex min-w-0 items-center gap-2 font-medium text-gray-900">
-                        <button type="button" {...attributes} {...listeners}
-                                className="transparent cursor-grab touch-none px-1 text-gray-300 group-hover:text-gray-400 active:cursor-grabbing"
-                                aria-label={`Reorder ${component.name}`}>
-                            ⠿
-                        </button>
+                        {draggable && (
+                            <button type="button" {...attributes} {...listeners}
+                                    className="transparent cursor-grab touch-none px-1 text-gray-300 group-hover:text-gray-400 active:cursor-grabbing"
+                                    aria-label={`Reorder ${component.name}`}>
+                                ⠿
+                            </button>
+                        )}
                         <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-gray-100 text-xs font-semibold text-gray-500 tabular-nums">
                             {position}
                         </span>
@@ -368,7 +409,7 @@ function SortableComponent({ component, position, types, filter, isEditing, onEd
                             + Add question
                         </button>
 
-                        {filteredQuestions.length > VISIBLE_QUESTIONS && (
+                        {search === '' && filteredQuestions.length > VISIBLE_QUESTIONS && (
                             <button type="button" className="transparent text-gray-500 hover:text-gray-700"
                                     onClick={() => setExpanded(!expanded)}>
                                 {expanded
@@ -387,6 +428,8 @@ export default function Index({ components, types }) {
     const [showForm, setShowForm] = useState(false);
     const [editingComponent, setEditingComponent] = useState(null);
     const [filter, setFilter] = useState('active');
+    const [sort, setSort] = useState('order');
+    const [searchTerm, setSearchTerm] = useState('');
     const [orderedComponents, setOrderedComponents] = useState(components);
 
     useEffect(() => setOrderedComponents(components), [components]);
@@ -422,7 +465,12 @@ export default function Index({ components, types }) {
         }, { preserveScroll: true, preserveState: true });
     }
 
-    const visibleComponents = orderedComponents.filter((component) => matchesFilter(component, filter));
+    const search = normalise(searchTerm);
+
+    const visibleComponents = sortComponents(
+        orderedComponents.filter((component) => matchesFilter(component, filter) && matchesSearch(component, search)),
+        sort,
+    );
 
     const counts = {
         active: orderedComponents.filter((component) => !component.is_archived).length,
@@ -473,37 +521,78 @@ export default function Index({ components, types }) {
             )}
 
             {orderedComponents.length > 0 && (
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-medium uppercase tracking-wide text-gray-500">Show</span>
-                        {FILTERS.map((option) => (
-                            <button key={option.value} type="button"
-                                    className={`chip ${filter === option.value ? 'chip-on' : ''}`}
-                                    onClick={() => setFilter(option.value)}>
-                                {option.label}
-                                <span className="ml-1 opacity-70 tabular-nums">{counts[option.value]}</span>
-                            </button>
-                        ))}
+                <div className="mt-4 space-y-3">
+                    <div className="flex flex-wrap items-center gap-3">
+                        <div className="relative min-w-60 flex-1">
+                            <input type="search" value={searchTerm}
+                                   placeholder="Search groups and questions…"
+                                   onChange={(event) => setSearchTerm(event.target.value)}
+                                   className="w-full rounded-md border border-gray-300 p-2 pr-16 shadow-sm sm:text-sm" />
+                            {search !== '' && (
+                                <button type="button"
+                                        className="transparent absolute inset-y-0 right-2 text-gray-500 hover:text-gray-700"
+                                        onClick={() => setSearchTerm('')}>
+                                    Clear
+                                </button>
+                            )}
+                        </div>
+
+                        <label className="flex items-center gap-2 text-xs font-medium tracking-wide text-gray-500 uppercase">
+                            Sort
+                            <select value={sort}
+                                    onChange={(event) => setSort(event.target.value)}
+                                    className="rounded-md border border-gray-300 p-2 text-sm font-normal normal-case text-gray-700 shadow-sm">
+                                {SORTS.map((option) => (
+                                    <option key={option.value} value={option.value}>{option.label}</option>
+                                ))}
+                            </select>
+                        </label>
                     </div>
 
-                    <p className={archivedQuestions > 0 ? 'text-amber-700' : ''}>
-                        {archivedQuestions === 0
-                            ? 'No archived questions'
-                            : `${archivedQuestions} archived ${archivedQuestions === 1 ? 'question' : 'questions'}`}
-                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-medium uppercase tracking-wide text-gray-500">Show</span>
+                            {FILTERS.map((option) => (
+                                <button key={option.value} type="button"
+                                        className={`chip ${filter === option.value ? 'chip-on' : ''}`}
+                                        onClick={() => setFilter(option.value)}>
+                                    {option.label}
+                                    <span className="ml-1 opacity-70 tabular-nums">{counts[option.value]}</span>
+                                </button>
+                            ))}
+                            {search !== '' && (
+                                <span className="text-gray-500">
+                                    {visibleComponents.length} {visibleComponents.length === 1 ? 'match' : 'matches'}
+                                </span>
+                            )}
+                        </div>
+
+                        <p className={archivedQuestions > 0 ? 'text-amber-700' : ''}>
+                            {archivedQuestions === 0
+                                ? 'No archived questions'
+                                : `${archivedQuestions} archived ${archivedQuestions === 1 ? 'question' : 'questions'}`}
+                        </p>
+                    </div>
                 </div>
             )}
 
             {visibleComponents.length === 0 ? (
                 <div className="mt-6 rounded-lg border border-dashed border-gray-300 bg-white p-10 text-center">
                     <p className="font-medium text-gray-900">
-                        {orderedComponents.length === 0 ? 'No question groups yet' : 'Nothing archived here'}
+                        {orderedComponents.length === 0
+                            ? 'No question groups yet'
+                            : search !== '' ? `Nothing matches “${searchTerm.trim()}”` : 'Nothing archived here'}
                     </p>
                     <p className="mt-1">
                         {orderedComponents.length === 0
                             ? 'Groups bundle the questions you answer in a diary entry.'
                             : 'No group or question matches this filter.'}
                     </p>
+                    {search !== '' && (
+                        <button type="button" className="mt-4 cancel" onClick={() => setSearchTerm('')}>
+                            Clear search
+                        </button>
+                    )}
                     {orderedComponents.length === 0 && (
                         <button type="button" className="mt-4" onClick={openCreateForm}>Add Group</button>
                     )}
@@ -519,6 +608,8 @@ export default function Index({ components, types }) {
                                                    position={orderedComponents.indexOf(component) + 1}
                                                    types={types}
                                                    filter={filter}
+                                                   search={search}
+                                                   draggable={sort === 'order'}
                                                    isEditing={editingComponent?.id === component.id}
                                                    onEdit={openEditForm}
                                                    onCancelEdit={closeForm}

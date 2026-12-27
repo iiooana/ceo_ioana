@@ -1,7 +1,6 @@
 import { router } from '@inertiajs/react';
 import AppLayout from '../Layouts/AppLayout';
 import HoursStats from '../Components/HoursStats';
-import DiaryStat from '../Components/DiaryStat.jsx';
 import {useRef} from "react";
 
 function toggleTrack(habitId, date, trackId) {
@@ -107,14 +106,12 @@ function HabitGrid({ days, habitGrid }) {
     );
 }
 
-export default function Dashboard({ diary, lastDays, hoursStats, days, habitGrid }) {
+export default function Dashboard({ lastDays, hoursStats, days, habitGrid }) {
     return (
         <AppLayout>
             <h1 className="text-2xl font-semibold text-gray-900 mb-2">Dashboard</h1>
 
-            <HoursStats stats={hoursStats}>
-                <DiaryStat diary={diary} />
-            </HoursStats>
+            <HoursStats stats={hoursStats} />
 
             <HabitGrid days={days} habitGrid={habitGrid} />
 

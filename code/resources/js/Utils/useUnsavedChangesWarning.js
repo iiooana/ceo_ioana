@@ -11,7 +11,9 @@ export function useUnsavedChangesWarning(hasUnsavedChanges) {
 
         function warnOnUnload(event) {
             event.preventDefault();
-            event.returnValue = '';
+            event.returnValue = LEAVE_MESSAGE;
+
+            return LEAVE_MESSAGE;
         }
 
         window.addEventListener('beforeunload', warnOnUnload);

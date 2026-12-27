@@ -1,7 +1,8 @@
 import { Link, router, useForm, usePage } from '@inertiajs/react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import AppLayout from '../../Layouts/AppLayout';
 import DiaryTabs from '../../Components/DiaryTabs.jsx';
+import Pagination from '../../Components/Pagination.jsx';
 import { useUnsavedChangesWarning } from '../../Utils/useUnsavedChangesWarning.js';
 
 function toDateValue(date) {
@@ -13,7 +14,7 @@ function toDateValue(date) {
 }
 
 function formatDate(date) {
-    return new Date(`${date}T00:00:00`).toLocaleDateString(undefined, {
+    return new Date(`${date}T00:00:00`).toLocaleDateString('en-GB', {
         weekday: 'long',
         month: 'long',
         day: 'numeric',
@@ -24,13 +25,13 @@ function dateTile(date) {
     const parsed = new Date(`${date}T00:00:00`);
 
     return {
-        day: parsed.toLocaleDateString(undefined, { day: 'numeric' }),
-        month: parsed.toLocaleDateString(undefined, { month: 'short' }),
+        day: parsed.toLocaleDateString('en-GB', { day: 'numeric' }),
+        month: parsed.toLocaleDateString('en-GB', { month: 'short' }),
     };
 }
 
 function monthLabel(date) {
-    return new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    return new Date(`${date}T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 }
 
 function groupByMonth(diaries) {
@@ -66,26 +67,40 @@ const STATUS_LABELS = {
     deleted: 'Deleted',
 };
 
-function FilterBar({ filters, statuses }) {
+function FilterBar({ filters, statuses, defaultRangeDays }) {
     const { errors } = usePage().props;
     const [from, setFrom] = useState(filters.from);
     const [to, setTo] = useState(filters.to);
 
+    useEffect(() => {
+        setFrom(filters.from);
+        setTo(filters.to);
+    }, [filters.from, filters.to]);
+
     const selected = filters.status;
     const showsAll = statuses.every((status) => selected.includes(status));
+    const isDefaultStatus = selected.length === 1 && selected[0] === 'active';
 
     function applyFilters(changes) {
-        const next = { from, to, status: selected, ...changes };
+        const next = { from, to, status: selected, range: filters.range, ...changes };
 
         router.get('/diaries', {
-            from: next.from || undefined,
-            to: next.to || undefined,
+            from: next.range === 'custom' ? next.from || undefined : undefined,
+            to: next.range === 'custom' ? next.to || undefined : undefined,
             status: next.status.length === 1 && next.status[0] === 'active' ? undefined : next.status,
+            all: next.range === 'all' ? 1 : undefined,
         }, {
             preserveScroll: true,
             preserveState: true,
             replace: true,
         });
+    }
+
+    function applyRange(range) {
+        setFrom('');
+        setTo('');
+
+        applyFilters({ range, from: '', to: '' });
     }
 
     function toggleStatus(status) {
@@ -106,12 +121,33 @@ function FilterBar({ filters, statuses }) {
     return (
         <div className="my-4 flex flex-wrap items-end gap-x-6 gap-y-4 rounded-lg border border-gray-200 bg-white px-4 py-3 shadow-sm">
             <div>
+                <span className="block text-xs font-medium uppercase tracking-wide text-gray-500">Range</span>
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <button type="button"
+                            className={`chip ${filters.range === 'default' ? 'chip-on' : ''}`}
+                            onClick={() => applyRange('default')}>
+                        Last {defaultRangeDays} days
+                    </button>
+                    <button type="button"
+                            className={`chip ${filters.range === 'all' ? 'chip-on' : ''}`}
+                            onClick={() => applyRange('all')}>
+                        All time
+                    </button>
+                    {filters.range === 'custom' && (
+                        <span className="rounded-full bg-indigo-600 px-3 py-1 text-xs font-medium text-white">
+                            Custom
+                        </span>
+                    )}
+                </div>
+            </div>
+
+            <div>
                 <label htmlFor="from" className="block text-xs uppercase tracking-wide text-gray-500">From</label>
                 <input id="from" type="date"
                        value={from}
                        onChange={(event) => {
                            setFrom(event.target.value);
-                           applyFilters({ from: event.target.value });
+                           applyFilters({ from: event.target.value, range: 'custom' });
                        }}
                        className="mt-1" />
             </div>
@@ -122,7 +158,7 @@ function FilterBar({ filters, statuses }) {
                        value={to}
                        onChange={(event) => {
                            setTo(event.target.value);
-                           applyFilters({ to: event.target.value });
+                           applyFilters({ to: event.target.value, range: 'custom' });
                        }}
                        className="mt-1" />
             </div>
@@ -143,6 +179,14 @@ function FilterBar({ filters, statuses }) {
                             {STATUS_LABELS[status]}
                         </button>
                     ))}
+
+                    {!isDefaultStatus && (
+                        <button type="button"
+                                className="transparent text-gray-500 hover:text-gray-700"
+                                onClick={() => applyFilters({ status: ['active'] })}>
+                            Clear
+                        </button>
+                    )}
                 </div>
             </div>
 
@@ -229,11 +273,11 @@ function DiaryForm({ selectableComponents, onCancel }) {
     );
 }
 
-export default function Index({ diaries, selectableComponents, filters, statuses }) {
+export default function Index({ diaries, selectableComponents, filters, statuses, defaultRangeDays }) {
     const [showForm, setShowForm] = useState(false);
-    const [confirmingDelete, setConfirmingDelete] = useState(null);
 
-    const months = useMemo(() => groupByMonth(diaries), [diaries]);
+    const entries = diaries.data;
+    const months = useMemo(() => groupByMonth(entries), [entries]);
 
     return (
         <AppLayout>
@@ -245,18 +289,22 @@ export default function Index({ diaries, selectableComponents, filters, statuses
                 )}
             </div>
 
-            <DiaryTabs counts={{ '/diaries': diaries.length }} />
+            <DiaryTabs counts={{ '/diaries': diaries.total }} />
 
-            <FilterBar filters={filters} statuses={statuses} />
+            <FilterBar filters={filters} statuses={statuses} defaultRangeDays={defaultRangeDays} />
 
             {showForm && (
                 <DiaryForm selectableComponents={selectableComponents} onCancel={() => setShowForm(false)} />
             )}
 
-            {diaries.length === 0 ? (
+            {entries.length === 0 ? (
                 <div className="mt-6 rounded-lg border border-dashed border-gray-300 bg-white p-10 text-center">
                     <p className="font-medium text-gray-900">No diary entries match these filters</p>
-                    <p className="mt-1">Change the date range or status, or start a new entry.</p>
+                    <p className="mt-1">
+                        {filters.range === 'default'
+                            ? `Only the last ${defaultRangeDays} days are shown — try “All time”.`
+                            : 'Change the date range or status, or start a new entry.'}
+                    </p>
                     {!showForm && (
                         <button type="button" className="mt-4" onClick={() => setShowForm(true)}>Add Entry</button>
                     )}
@@ -330,7 +378,8 @@ export default function Index({ diaries, selectableComponents, filters, statuses
                                             )}
 
                                             {diary.description && (
-                                                <p className="mt-1 line-clamp-2 whitespace-pre-line text-gray-600">
+                                                <p title={diary.description}
+                                                   className="mt-1 line-clamp-3 whitespace-pre-line text-gray-600">
                                                     {diary.description}
                                                 </p>
                                             )}
@@ -354,29 +403,7 @@ export default function Index({ diaries, selectableComponents, filters, statuses
                                                 Restore
                                             </button>
                                         ) : (
-                                            <div className="relative flex shrink-0 items-center gap-2">
-                                                {confirmingDelete === diary.id ? (
-                                                    <>
-                                                        <button type="button" className="cancel" onClick={() => setConfirmingDelete(null)}>
-                                                            Cancel
-                                                        </button>
-                                                        <button type="button" className="action archive"
-                                                                onClick={() => {
-                                                                    setConfirmingDelete(null);
-                                                                    router.delete(`/diaries/${diary.id}`, { preserveScroll: true });
-                                                                }}>
-                                                            Confirm delete
-                                                        </button>
-                                                    </>
-                                                ) : (
-                                                    <button type="button"
-                                                            className="action edit opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100"
-                                                            onClick={() => setConfirmingDelete(diary.id)}>
-                                                        Delete
-                                                    </button>
-                                                )}
-                                                <span className="text-gray-300 group-hover:text-indigo-500">›</span>
-                                            </div>
+                                            <span className="shrink-0 text-gray-300 group-hover:text-indigo-500">›</span>
                                         )}
                                     </li>
                                 );
@@ -385,6 +412,8 @@ export default function Index({ diaries, selectableComponents, filters, statuses
                     </section>
                 ))
             )}
+
+            <Pagination paginator={diaries} />
         </AppLayout>
     );
 }

@@ -145,8 +145,8 @@
     "semantic_hash": "3c6ce2e6d16444282b24a9aa63885563"
   },
   "routes/web.php": {
-    "mtime": 1798315218.6669393,
-    "ast_hash": "454c4939050c8c93decfbaec545cf698",
+    "mtime": 1798377700.1740055,
+    "ast_hash": "51a5305f10d6ef8e7983ec72edbac614",
     "semantic_hash": ""
   },
   "tests/Feature/ExampleTest.php": {
@@ -355,8 +355,8 @@
     "semantic_hash": ""
   },
   "app/Http/Controllers/GoalController.php": {
-    "mtime": 1798315211.3253896,
-    "ast_hash": "084c91f00c61a117d87be588ff3310fb",
+    "mtime": 1798321263.5971396,
+    "ast_hash": "5b5f20a7fd2504c2d2f2dcd462ed1ad0",
     "semantic_hash": ""
   },
   "app/Http/Controllers/GraphController.php": {
@@ -375,8 +375,8 @@
     "semantic_hash": ""
   },
   "app/Http/Middleware/HandleInertiaRequests.php": {
-    "mtime": 1785244080.8643777,
-    "ast_hash": "c3024e7da4621d137cba114e873e3e06",
+    "mtime": 1798377693.2973385,
+    "ast_hash": "b8bc4b256f009943ff9e32d14f61e5ca",
     "semantic_hash": ""
   },
   "app/Models/Activity.php": {
@@ -390,7 +390,7 @@
     "semantic_hash": ""
   },
   "app/Models/Habit.php": {
-    "mtime": 1798315725.741645,
+    "mtime": 1798320027.5886793,
     "ast_hash": "8f3c607cd24ca0ffb37e8305502daf8e",
     "semantic_hash": ""
   },
@@ -415,7 +415,7 @@
     "semantic_hash": ""
   },
   "database/migrations/2026_08_12_175547_create_habits_table.php": {
-    "mtime": 1798315725.7422392,
+    "mtime": 1798320027.5891545,
     "ast_hash": "b5c61fe517d9db3a9acf0042a67ff99f",
     "semantic_hash": ""
   },
@@ -435,28 +435,28 @@
     "semantic_hash": ""
   },
   "resources/js/Components/HoursStats.jsx": {
-    "mtime": 1793181660.9047976,
-    "ast_hash": "67befaff7b4fd611a1374a95c2d1f4d9",
+    "mtime": 1798321126.0543814,
+    "ast_hash": "3e623d5f0731c48b67e9f64df483f646",
     "semantic_hash": ""
   },
   "resources/js/Layouts/AppLayout.jsx": {
-    "mtime": 1798315347.4728541,
-    "ast_hash": "ed503362cd71a0a49d14432b4a00e31c",
+    "mtime": 1798363406.4465394,
+    "ast_hash": "2b8b61785e56e9a81a1d0e57c6563f42",
     "semantic_hash": ""
   },
   "resources/js/Pages/Activities/Index.jsx": {
-    "mtime": 1798315344.3849936,
-    "ast_hash": "065ae1f4554969ba61fde03ab61fca9c",
+    "mtime": 1798321202.2649162,
+    "ast_hash": "669c40d9abbe48e0890fb4c7854601ef",
     "semantic_hash": ""
   },
   "resources/js/Pages/Dashboard.jsx": {
-    "mtime": 1797775069.0830355,
+    "mtime": 1798377707.7351413,
     "ast_hash": "ce011ab4fb9106860941475efc826428",
     "semantic_hash": ""
   },
   "resources/js/Pages/Goals/Index.jsx": {
-    "mtime": 1798315639.598391,
-    "ast_hash": "a8e271c5b02fd497f0d71b04fb5a6128",
+    "mtime": 1798377684.124746,
+    "ast_hash": "5bfb150d5c9eadbbbe5a2bc76a25543f",
     "semantic_hash": ""
   },
   "resources/js/Pages/Graphs/Index.jsx": {
@@ -482,6 +482,116 @@
   "resources/js/app.jsx": {
     "mtime": 1785240618.065594,
     "ast_hash": "79b527b857fa46eb8bab54799ed78e80",
+    "semantic_hash": ""
+  },
+  "app/Enums/QuestionType.php": {
+    "mtime": 1798319886.864613,
+    "ast_hash": "aa6add28299e9571321fa863ad564ce2",
+    "semantic_hash": ""
+  },
+  "app/Http/Controllers/DiaryController.php": {
+    "mtime": 1798363426.8687062,
+    "ast_hash": "3c9f46641818ccc1050a69bef9c0e4e7",
+    "semantic_hash": ""
+  },
+  "app/Http/Controllers/QuestionComponentController.php": {
+    "mtime": 1798365031.4266984,
+    "ast_hash": "4bff17951911df950a3b4e58e6392aa1",
+    "semantic_hash": ""
+  },
+  "app/Http/Controllers/QuestionController.php": {
+    "mtime": 1798320265.770597,
+    "ast_hash": "5ac77059dc8b6c12655cf62669b5ec2f",
+    "semantic_hash": ""
+  },
+  "app/Models/Diary.php": {
+    "mtime": 1798362146.8709843,
+    "ast_hash": "195831dcbf6dd0f8390be0bcaf21c814",
+    "semantic_hash": ""
+  },
+  "app/Models/DiaryResponse.php": {
+    "mtime": 1798319902.75491,
+    "ast_hash": "ae0c9df92363987916a1c00b3c997fa3",
+    "semantic_hash": ""
+  },
+  "app/Models/Question.php": {
+    "mtime": 1798319898.1537557,
+    "ast_hash": "1aa1bca49e1e4348424360bac8a9107d",
+    "semantic_hash": ""
+  },
+  "app/Models/QuestionComponent.php": {
+    "mtime": 1798319893.0312755,
+    "ast_hash": "695a96e9bf1fa89632c86b4c34dfeb90",
+    "semantic_hash": ""
+  },
+  "database/migrations/2026_12_26_221730_create_diaries_table.php": {
+    "mtime": 1798319862.5413444,
+    "ast_hash": "0b5fb75500f6b22c6d140d93c910d2cb",
+    "semantic_hash": ""
+  },
+  "database/migrations/2026_12_26_221731_create_question_components_table.php": {
+    "mtime": 1798319866.885024,
+    "ast_hash": "1ab150bf4133cd5f721f5f8c8cd36268",
+    "semantic_hash": ""
+  },
+  "database/migrations/2026_12_26_221732_create_questions_table.php": {
+    "mtime": 1798319871.982661,
+    "ast_hash": "3836cb980c7b1804c0395255719e3ac1",
+    "semantic_hash": ""
+  },
+  "database/migrations/2026_12_26_221733_create_diary_responses_table.php": {
+    "mtime": 1798319876.7741158,
+    "ast_hash": "a0bfc493b063e6c3429caa27c13826ac",
+    "semantic_hash": ""
+  },
+  "database/migrations/2026_12_26_221734_create_diary_question_component_table.php": {
+    "mtime": 1798319881.6080549,
+    "ast_hash": "4aaecbf86de0ff1f7429ae02a0d3985d",
+    "semantic_hash": ""
+  },
+  "database/migrations/2026_12_26_235551_make_diaries_date_unique_per_live_row.php": {
+    "mtime": 1798325756.8846903,
+    "ast_hash": "f132082ecafb2999a2873186299fd754",
+    "semantic_hash": ""
+  },
+  "database/migrations/2026_12_27_120000_create_diary_question_table.php": {
+    "mtime": 1798362135.5642395,
+    "ast_hash": "45260353d981d46edd1c6ab41946bedb",
+    "semantic_hash": ""
+  },
+  "resources/js/Components/ActivityForm.jsx": {
+    "mtime": 1798320103.1633244,
+    "ast_hash": "e5ea3eb8a8a93ea20e2c3092f292dce3",
+    "semantic_hash": ""
+  },
+  "resources/js/Components/DiaryStat.jsx": {
+    "mtime": 1798321122.5276134,
+    "ast_hash": "d22ee316b6685b7a3833311a80c952d0",
+    "semantic_hash": ""
+  },
+  "resources/js/Components/DiaryTabs.jsx": {
+    "mtime": 1798361512.3564513,
+    "ast_hash": "6fab2b004fadc5b8aecc49b325d4f26d",
+    "semantic_hash": ""
+  },
+  "resources/js/Pages/Diaries/Index.jsx": {
+    "mtime": 1798377691.1720896,
+    "ast_hash": "a41069b6d079d9e35396805d689b454c",
+    "semantic_hash": ""
+  },
+  "resources/js/Pages/Diaries/Show.jsx": {
+    "mtime": 1798364965.1278675,
+    "ast_hash": "04a9c86c0534a2ae2cf0f37d18174546",
+    "semantic_hash": ""
+  },
+  "resources/js/Pages/QuestionComponents/Index.jsx": {
+    "mtime": 1798365113.2768247,
+    "ast_hash": "ef48db44f4f7ad7cd64f957a8e19e5ce",
+    "semantic_hash": ""
+  },
+  "resources/js/Utils/useUnsavedChangesWarning.js": {
+    "mtime": 1798363517.8882341,
+    "ast_hash": "5ccca41ed23e47deb126aa5487b1dc49",
     "semantic_hash": ""
   }
 }

@@ -63,6 +63,7 @@ function FilterBar({ filters, statuses }) {
 
     const selected = filters.status;
     const showsAll = statuses.every((status) => selected.includes(status));
+    const isDefaultStatus = selected.length === 1 && selected[0] === 'active';
 
     function applyFilters(changes) {
         const next = { from, to, status: selected, sort: filters.sort, ...changes };
@@ -156,6 +157,14 @@ function FilterBar({ filters, statuses }) {
                             {STATUS_LABELS[status]}
                         </button>
                     ))}
+
+                    {!isDefaultStatus && (
+                        <button type="button"
+                                className="transparent text-gray-500 hover:text-gray-700"
+                                onClick={() => applyFilters({ status: ['active'] })}>
+                            Clear
+                        </button>
+                    )}
                 </div>
             </div>
 

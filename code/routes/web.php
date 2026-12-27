@@ -9,7 +9,6 @@ use App\Http\Controllers\QuestionComponentController;
 use App\Http\Controllers\QuestionController;
 use App\Http\Controllers\TrackHabitController;
 use App\Models\Activity;
-use App\Models\Diary;
 use App\Models\Habit;
 use App\Models\TrackHabit;
 use Illuminate\Support\Facades\Route;
@@ -69,14 +68,7 @@ Route::get('/', function () {
             ];
         });
 
-    $lastDiary = Diary::orderBy('date', 'desc')->first();
-
     return Inertia::render('Dashboard', [
-        'diary' => [
-            'last_date' => $lastDiary?->date->toDateString(),
-            'days_since' => $lastDiary ? (int) $lastDiary->date->diffInDays(today()) : null,
-            'today_id' => Diary::firstWhere('date', today())?->id,
-        ],
         'lastDays' => $lastDays,
         'hoursStats' => Activity::hoursStats(),
         'days' => $days,

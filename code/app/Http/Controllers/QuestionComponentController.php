@@ -26,6 +26,8 @@ class QuestionComponentController extends Controller
                 'is_archived' => $component->is_archived,
                 'order' => $component->order,
                 'diaries_count' => $component->diaries_count,
+                'created_at' => $component->created_at?->toIso8601String(),
+                'updated_at' => $component->updated_at?->toIso8601String(),
                 'questions' => $component->questions->map(fn (Question $question) => [
                     'id' => $question->id,
                     'question' => $question->question,
