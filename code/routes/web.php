@@ -88,6 +88,7 @@ Route::get('graphs', [GraphController::class, 'index'])->name('graphs.index');
 
 Route::resource('activities', ActivityController::class)->only(['index', 'store', 'update']);
 Route::get('diaries/questions', [QuestionComponentController::class, 'index'])->name('diaries.questions');
+Route::put('diaries/{diary}/restore', [DiaryController::class, 'restore'])->name('diaries.restore');
 Route::resource('diaries', DiaryController::class)->only(['index', 'show', 'store', 'update', 'destroy']);
 Route::put('question-components/reorder', [QuestionComponentController::class, 'reorder'])->name('question-components.reorder');
 Route::resource('question-components', QuestionComponentController::class)->only(['store', 'update']);

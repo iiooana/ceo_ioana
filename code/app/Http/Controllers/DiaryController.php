@@ -6,6 +6,7 @@ use App\Enums\QuestionType;
 use App\Models\Diary;
 use App\Models\Question;
 use App\Models\QuestionComponent;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -16,22 +17,55 @@ use Inertia\Response;
 
 class DiaryController extends Controller
 {
-    public function index(): Response
+    private const STATUSES = ['active', 'deleted'];
+
+    public function index(Request $request): Response
     {
+        $filters = $request->validate([
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date', 'after_or_equal:from'],
+            'status' => ['nullable', 'array'],
+            'status.*' => [Rule::in(self::STATUSES)],
+        ]);
+
+        $statuses = array_values(array_unique($filters['status'] ?? ['active']));
+
         $diaries = Diary::query()
-            ->withCount('questionComponents')
+            ->when(in_array('deleted', $statuses, true), fn (Builder $query) => in_array('active', $statuses, true)
+                ? $query->withTrashed()
+                : $query->onlyTrashed())
+            ->when($filters['from'] ?? null, fn (Builder $query, string $from) => $query->whereDate('date', '>=', $from))
+            ->when($filters['to'] ?? null, fn (Builder $query, string $to) => $query->whereDate('date', '<=', $to))
+            ->with('questionComponents')
+            ->withCount([
+                'questionComponents',
+                'responses',
+                'responses as answered_count' => fn (Builder $query) => $query->where(
+                    fn (Builder $answered) => $answered->whereNotNull('answer')->orWhereNotNull('score'),
+                ),
+            ])
             ->orderBy('date', 'desc')
             ->get()
             ->map(fn (Diary $diary) => [
                 'id' => $diary->id,
                 'date' => $diary->date->toDateString(),
                 'description' => $diary->description,
+                'groups' => $diary->questionComponents->pluck('name')->all(),
                 'question_components_count' => $diary->question_components_count,
+                'questions_count' => $diary->responses_count,
+                'answered_count' => $diary->answered_count,
+                'deleted_at' => $diary->deleted_at?->toDateTimeString(),
             ]);
 
         return Inertia::render('Diaries/Index', [
             'diaries' => $diaries,
             'selectableComponents' => $this->selectableComponents(),
+            'filters' => [
+                'from' => $filters['from'] ?? '',
+                'to' => $filters['to'] ?? '',
+                'status' => $statuses,
+            ],
+            'statuses' => self::STATUSES,
         ]);
     }
 
@@ -43,6 +77,7 @@ class DiaryController extends Controller
                 'date' => $diary->date->toDateString(),
                 'description' => $diary->description,
                 'groups' => $diary->groupedQuestions(),
+                'extra_questions' => $diary->extraQuestionList(),
             ],
             'selectableComponents' => $this->selectableComponents(),
             'maxScore' => QuestionType::MAX_SCORE,
@@ -52,7 +87,7 @@ class DiaryController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'date' => ['required', 'date', Rule::unique('diaries', 'date')],
+            'date' => ['required', 'date', Rule::unique('diaries', 'date')->whereNull('deleted_at')],
             'description' => ['nullable', 'string'],
             'question_component_ids' => ['array'],
             'question_component_ids.*' => [
@@ -76,10 +111,12 @@ class DiaryController extends Controller
     public function update(Request $request, Diary $diary): RedirectResponse
     {
         $validated = $request->validate([
-            'date' => ['required', 'date', Rule::unique('diaries', 'date')->ignore($diary)],
+            'date' => ['required', 'date', Rule::unique('diaries', 'date')->whereNull('deleted_at')->ignore($diary)],
             'description' => ['nullable', 'string'],
             'question_component_ids' => ['array'],
             'question_component_ids.*' => ['integer', 'exists:question_components,id'],
+            'question_ids' => ['array'],
+            'question_ids.*' => ['integer', 'exists:questions,id'],
             'responses' => ['array'],
             'responses.*.question_id' => ['required', 'integer', 'exists:questions,id'],
             'responses.*.answer' => ['nullable', 'string'],
@@ -94,7 +131,9 @@ class DiaryController extends Controller
         DB::transaction(function () use ($diary, $validated) {
             $diary->update(Arr::only($validated, ['date', 'description']));
             $diary->questionComponents()->sync($this->pivotOrder($validated['question_component_ids'] ?? []));
+            $diary->extraQuestions()->sync($this->pivotOrder($validated['question_ids'] ?? []));
             $diary->unsetRelation('questionComponents');
+            $diary->unsetRelation('extraQuestions');
 
             $this->syncResponses($diary, $validated['responses'] ?? []);
         });
@@ -106,19 +145,38 @@ class DiaryController extends Controller
     {
         $diary->delete();
 
-        return redirect()->route('diaries.index');
+        return redirect()->back();
+    }
+
+    public function restore(int $diary): RedirectResponse
+    {
+        $trashed = Diary::onlyTrashed()->findOrFail($diary);
+
+        if (Diary::whereDate('date', $trashed->date)->exists()) {
+            return redirect()->back()->withErrors([
+                'restore' => 'There is already an entry for '.$trashed->date->toDateString().'.',
+            ]);
+        }
+
+        $trashed->restore();
+
+        return redirect()->back();
     }
 
     /**
-     * Keep one response row per question still asked by the diary's groups, so
-     * detaching a group drops the answers it collected.
+     * Keep one response row per question still asked by the diary's groups or
+     * picked on its own, so detaching either drops the answers it collected.
      *
      * @param  list<array{question_id: int, answer?: ?string, score?: ?int}>  $responses
      */
     private function syncResponses(Diary $diary, array $responses): void
     {
+        $extraIds = $diary->extraQuestions()->pluck('questions.id');
+
         $questions = Question::query()
-            ->whereIn('question_component_id', $diary->questionComponents()->pluck('question_components.id'))
+            ->where(fn (Builder $query) => $query
+                ->whereIn('question_component_id', $diary->questionComponents()->pluck('question_components.id'))
+                ->orWhereIn('id', $extraIds))
             ->get()
             ->keyBy('id');
 
@@ -129,7 +187,7 @@ class DiaryController extends Controller
         $answered = $diary->responses()->pluck('question_id');
 
         foreach ($questions as $questionId => $question) {
-            if ($question->is_archived && ! $answered->contains($questionId)) {
+            if ($question->is_archived && ! $answered->contains($questionId) && ! $extraIds->contains($questionId)) {
                 continue;
             }
 
