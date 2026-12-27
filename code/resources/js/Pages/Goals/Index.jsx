@@ -1,5 +1,5 @@
 import { router, useForm, usePage } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
 import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifiers';
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -8,6 +8,7 @@ import AppLayout from '../../Layouts/AppLayout.jsx';
 import ActivityForm from '../../Components/ActivityForm.jsx';
 import { toDatetimeLocalValue, formatDateTime } from '../../Utils/toDatetimeLocalValue.js';
 import { useUnsavedChangesWarning } from '../../Utils/useUnsavedChangesWarning.js';
+import { DEFAULT_BASE_COLOR, colorScale, normalizeHex, readableTextOn } from '../../Utils/colorShades.js';
 
 function formatMinutes(minutes) {
     if (!minutes) {
@@ -34,6 +35,7 @@ function toDateValue(value) {
 
 const DEFAULT_STARTS_TIME = '00:01';
 const DEFAULT_ENDS_TIME = '23:59';
+const HOURS_PER_DAY = 8;
 
 function splitDateTime(value, defaultTime) {
     if (!value) {
@@ -47,6 +49,31 @@ function splitDateTime(value, defaultTime) {
 
 function combineDateTime(date, time, defaultTime) {
     return date ? `${date}T${time || defaultTime}` : null;
+}
+
+function dateAfterDays(days) {
+    const date = new Date();
+    date.setDate(date.getDate() + days);
+
+    return date;
+}
+
+function dateInDays(days) {
+    return toDatetimeLocalValue(dateAfterDays(days)).slice(0, 10);
+}
+
+function startOfDay(value) {
+    const date = new Date(value);
+
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function daysBetween(from, to) {
+    return Math.round((startOfDay(to) - startOfDay(from)) / 86400000);
+}
+
+function daysUntil(value) {
+    return daysBetween(new Date(), value);
 }
 
 const STATUS_LABELS = {
@@ -73,7 +100,7 @@ function FilterBar({ filters, statuses }) {
             from: next.from || undefined,
             to: next.to || undefined,
             status: next.status.length === 1 && next.status[0] === 'active' ? undefined : next.status,
-            sort: next.sort === 'order' ? undefined : next.sort,
+            sort: next.sort === 'start' ? undefined : next.sort,
         }, {
             preserveScroll: true,
             preserveState: true,
@@ -135,6 +162,7 @@ function FilterBar({ filters, statuses }) {
                         value={filters.sort}
                         onChange={(e) => applyFilters({ sort: e.target.value })}
                         className="mt-1">
+                    <option value="start">Start date</option>
                     <option value="order">My order</option>
                     <option value="updated">Last updated</option>
                     <option value="created">Last created</option>
@@ -203,6 +231,16 @@ function GoalForm({ goal, onCancel }) {
 
     useUnsavedChangesWarning(isDirty && !processing);
 
+    function clearDates() {
+        setData((data) => ({
+            ...data,
+            starts_date: '',
+            starts_time: DEFAULT_STARTS_TIME,
+            ends_date: '',
+            ends_time: DEFAULT_ENDS_TIME,
+        }));
+    }
+
     function submit(e) {
         e.preventDefault();
 
@@ -224,6 +262,7 @@ function GoalForm({ goal, onCancel }) {
     return (
         <form onSubmit={submit} className="my-4 grid grid-cols-2 gap-6 rounded-md border border-gray-200 bg-white p-4">
             <div className="col-span-2 flex justify-end gap-2">
+                <button type="button" className="cancel" onClick={clearDates}>Clear dates</button>
                 <button type="button" onClick={onCancel} className="cancel">Cancel</button>
                 <button type="submit" disabled={processing}>Save</button>
             </div>
@@ -370,40 +409,38 @@ function formatAge(value, now) {
     return `${formatCountdown(minutes)} ago`;
 }
 
-function TimeTag({ goal, now }) {
+function TimeTag({ goal, now, shade }) {
     if (goal.completed_at) {
         return null;
     }
 
     const startsAt = goal.starts_at ? new Date(goal.starts_at) : null;
     const endsAt = goal.ends_at ? new Date(goal.ends_at) : null;
-    const className = 'rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap';
+
+    let label = null;
+    let fallbackClass = '';
 
     if (startsAt && startsAt > now) {
-        return (
-            <span className={`${className} bg-sky-100 text-sky-700`}>
-                Starts in {formatCountdown(Math.round((startsAt - now) / 60000))}
-            </span>
-        );
+        label = `Starts in ${formatCountdown(Math.round((startsAt - now) / 60000))}`;
+        fallbackClass = 'bg-sky-100 text-sky-700';
+    } else if (endsAt && endsAt > now) {
+        label = `${formatCountdown(Math.round((endsAt - now) / 60000))} left`;
+        fallbackClass = 'bg-indigo-100 text-indigo-700';
+    } else if (endsAt) {
+        label = `\u26a0 Time finished ${formatCountdown(Math.round((now - endsAt) / 60000))} ago`;
+        fallbackClass = 'bg-red-100 text-red-700';
     }
 
-    if (endsAt && endsAt > now) {
-        return (
-            <span className={`${className} bg-indigo-100 text-indigo-700`}>
-                {formatCountdown(Math.round((endsAt - now) / 60000))} left
-            </span>
-        );
+    if (!label) {
+        return null;
     }
 
-    if (endsAt) {
-        return (
-            <span className={`${className} bg-red-100 text-red-700`}>
-                ⚠ Time finished {formatCountdown(Math.round((now - endsAt) / 60000))} ago
-            </span>
-        );
-    }
-
-    return null;
+    return (
+        <span className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${shade ? '' : fallbackClass}`}
+              style={shade ? { backgroundColor: shade.color, color: readableTextOn(shade.color) } : undefined}>
+            {label}
+        </span>
+    );
 }
 
 function DurationBar({ goal }) {
@@ -422,7 +459,7 @@ function DurationBar({ goal }) {
                 <span className={isOver ? 'font-medium text-amber-700' : undefined}>
                     {formatMinutes(goal.tracked_duration)}
                 </span>
-                <span className={`text-xs font-semibold ${isOver ? 'text-amber-700' : 'text-indigo-600'}`}>
+                <span className={`text-xs font-semibold ${isOver ? 'text-amber-700' : 'text-gray-900'}`}>
                     {exactPercentage}%
                 </span>
                 <span>{formatMinutes(goal.estimated_duration)}</span>
@@ -512,7 +549,122 @@ function ActivitiesModal({ goal, activities, goalOptions, timezone, onClose, onS
     );
 }
 
-function SortableGoal({ goal, position, timezone, now, canReorder, isEditing, onEdit, onCancelEdit, onChange, onShowActivities }) {
+function startsInDaysValue(goal) {
+    if (!goal.starts_at) {
+        return '1';
+    }
+
+    return String(Math.max(0, daysUntil(goal.starts_at)));
+}
+
+function durationHoursValue(goal) {
+    return goal.estimated_duration ? String(goal.estimated_duration / 60) : '';
+}
+
+function daysForHours(hours) {
+    return Math.max(1, Math.ceil(hours / HOURS_PER_DAY));
+}
+
+function startBucket(goal) {
+    return goal.starts_at ? Math.max(0, daysUntil(goal.starts_at)) : null;
+}
+
+function bucketLabel(days) {
+    if (days === 0) {
+        return 'starts today';
+    }
+
+    if (days === 1) {
+        return 'starts tomorrow';
+    }
+
+    return `starts in ${days} days`;
+}
+
+function dayLabel(days) {
+    if (days === 0) {
+        return 'today';
+    }
+
+    if (days === 1) {
+        return 'tomorrow';
+    }
+
+    return dateAfterDays(days).toLocaleDateString(undefined, { day: '2-digit', month: 'short' });
+}
+
+function GoalSchedule({ goal, onChange }) {
+    const savedDays = startsInDaysValue(goal);
+    const savedHours = durationHoursValue(goal);
+
+    const [days, setDays] = useState(savedDays);
+    const [hours, setHours] = useState(savedHours);
+
+    useEffect(() => {
+        setDays(startsInDaysValue(goal));
+        setHours(durationHoursValue(goal));
+    }, [goal.starts_at, goal.estimated_duration]);
+
+    const parsedDays = Number(days);
+    const parsedHours = hours === '' ? 0 : Number(hours);
+    const isValid = days !== '' && Number.isInteger(parsedDays) && parsedDays >= 0
+        && Number.isFinite(parsedHours) && parsedHours >= 0;
+    const isChanged = days !== savedDays || hours !== savedHours;
+
+    const span = isValid ? daysForHours(parsedHours) : 1;
+    const preview = span === 1
+        ? dayLabel(parsedDays)
+        : `${dayLabel(parsedDays)} → ${dayLabel(parsedDays + span - 1)}`;
+
+    function schedule() {
+        if (!isValid) {
+            return;
+        }
+
+        onChange(goal, {
+            starts_at: `${dateInDays(parsedDays)}T${DEFAULT_STARTS_TIME}`,
+            ends_at: `${dateInDays(parsedDays + span - 1)}T${DEFAULT_ENDS_TIME}`,
+            estimated_duration: parsedHours > 0 ? Math.round(parsedHours * 60) : null,
+        });
+    }
+
+    const fieldClass = 'w-12 rounded border-gray-300 bg-white px-1 py-0.5 text-right text-xs tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none';
+
+    return (
+        <div className="flex items-center gap-1.5 rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs text-gray-500">
+            <span>starts in</span>
+            <input type="number" min="0" step="1"
+                   value={days}
+                   onChange={(e) => setDays(e.target.value)}
+                   className={fieldClass}
+                   aria-label={`Days from now for ${goal.name}`}/>
+            <span>d</span>
+
+            <span className="text-gray-300">·</span>
+
+            <span>takes</span>
+            <input type="number" min="0" step="0.5" placeholder="—"
+                   value={hours}
+                   onChange={(e) => setHours(e.target.value)}
+                   className={fieldClass}
+                   aria-label={`Estimated hours for ${goal.name}`}/>
+            <span>h</span>
+
+            <span className={`min-w-24 whitespace-nowrap text-right font-medium ${isValid ? 'text-gray-600' : 'text-gray-300'}`}>
+                {isValid ? preview : '—'}
+            </span>
+
+            <button type="button"
+                    className={`action ${isChanged ? 'chip-on' : 'chip'}`}
+                    disabled={!isValid}
+                    onClick={schedule}>
+                Set dates
+            </button>
+        </div>
+    );
+}
+
+function SortableGoal({ goal, position, timezone, now, canReorder, isEditing, shade, onEdit, onCancelEdit, onChange, onShowActivities }) {
     const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
         id: goal.id,
         disabled: !canReorder,
@@ -533,7 +685,9 @@ function SortableGoal({ goal, position, timezone, now, canReorder, isEditing, on
     }
 
     return (
-        <li ref={setNodeRef} style={style} className="bg-white px-4 py-2">
+        <li ref={setNodeRef}
+            style={{ ...style, borderLeft: `4px solid ${shade?.color ?? 'transparent'}` }}
+            className="bg-white px-4 py-2">
             <div className="flex items-start justify-between gap-4">
                 <h3 className="flex min-w-0 flex-1 flex-wrap items-baseline gap-2 pt-3 font-medium text-gray-900">
                     {canReorder && (
@@ -556,7 +710,7 @@ function SortableGoal({ goal, position, timezone, now, canReorder, isEditing, on
                     <div className="w-24 px-4 text-right">
                         <div className="text-[10px] uppercase tracking-wide text-gray-400">Activities</div>
                         <button type="button"
-                                className="transparent text-sm"
+                                className="transparent text-sm text-gray-900 hover:text-gray-600"
                                 disabled={goal.activities_count === 0}
                                 onClick={() => onShowActivities(goal)}>
                             {goal.activities_count}
@@ -568,22 +722,10 @@ function SortableGoal({ goal, position, timezone, now, canReorder, isEditing, on
                         <DurationBar goal={goal}/>
                     </div>
 
-                    <div className="w-28 px-4 text-right">
-                        <div className="text-[10px] uppercase tracking-wide text-gray-400">Updated</div>
-                        <div className="truncate text-sm text-gray-600"
-                             title={`Created ${formatDateTime(goal.created_at, timezone)}`}>
-                            {formatAge(goal.updated_at, now)}
-                        </div>
-                    </div>
-
-                    <div className="w-80 px-4 text-right">
-                        <div className="text-[10px] uppercase tracking-wide text-gray-400">Period</div>
-                        <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
-                            <span className="whitespace-nowrap text-sm text-gray-600"
-                                  title={`${formatDateTime(goal.starts_at, timezone)} – ${formatDateTime(goal.ends_at, timezone)}`}>
-                                {formatPeriod(goal.starts_at, goal.ends_at, timezone, now)}
-                            </span>
-                            <TimeTag goal={goal} now={now}/>
+                    <div className="w-40 px-4 text-right">
+                        <div className="text-[10px] uppercase tracking-wide text-gray-400">Status</div>
+                        <div className="flex items-center justify-end">
+                            <TimeTag goal={goal} now={now} shade={shade}/>
                         </div>
                     </div>
                 </div>
@@ -600,9 +742,22 @@ function SortableGoal({ goal, position, timezone, now, canReorder, isEditing, on
                             onClick={() => onChange(goal, { completed_at: goal.completed_at ? null : new Date().toISOString() })}>
                         {goal.completed_at ? 'Reopen' : 'Complete'}
                     </button>
+
+                    <span className="whitespace-nowrap text-xs text-gray-400"
+                          title={`${formatDateTime(goal.starts_at, timezone)} – ${formatDateTime(goal.ends_at, timezone)}`}>
+                        {formatPeriod(goal.starts_at, goal.ends_at, timezone, now)}
+                    </span>
+
+                    <span className="whitespace-nowrap text-xs text-gray-400"
+                          title={`Created ${formatDateTime(goal.created_at, timezone)}`}>
+                        updated {formatAge(goal.updated_at, now)}
+                    </span>
                 </div>
 
-                <button type="button" className="action edit" onClick={() => onEdit(goal)}>Edit</button>
+                <div className="flex items-center gap-2">
+                    <GoalSchedule goal={goal} onChange={onChange}/>
+                    <button type="button" className="action edit" onClick={() => onEdit(goal)}>Edit</button>
+                </div>
             </div>
 
             {goal.description && (
@@ -612,13 +767,29 @@ function SortableGoal({ goal, position, timezone, now, canReorder, isEditing, on
     );
 }
 
-export default function Index({ goals, filters, statuses, goalActivities, goalOptions }) {
+export default function Index({ goals, filters, statuses, baseColor, goalActivities, goalOptions }) {
     const { timezone } = usePage().props;
     const [showForm, setShowForm] = useState(false);
     const [editingGoal, setEditingGoal] = useState(null);
     const [activitiesGoal, setActivitiesGoal] = useState(null);
     const [orderedGoals, setOrderedGoals] = useState(goals);
     const [now, setNow] = useState(() => new Date());
+    const [startFilter, setStartFilter] = useState(null);
+
+    const shades = useMemo(() => {
+        const buckets = [...new Set(orderedGoals.map(startBucket).filter((days) => days !== null))].sort((a, b) => a - b);
+        const scale = colorScale(normalizeHex(baseColor) ?? DEFAULT_BASE_COLOR, buckets.length);
+
+        return new Map(buckets.map((days, index) => [days, {
+            days,
+            color: scale[index],
+            count: orderedGoals.filter((goal) => startBucket(goal) === days).length,
+        }]));
+    }, [orderedGoals, baseColor, now]);
+
+    const visibleGoals = startFilter === null
+        ? orderedGoals
+        : orderedGoals.filter((goal) => startBucket(goal) === startFilter);
 
     useEffect(() => setOrderedGoals(goals), [goals]);
 
@@ -633,7 +804,7 @@ export default function Index({ goals, filters, statuses, goalActivities, goalOp
         useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
     );
 
-    const canReorder = filters.sort === 'order';
+    const canReorder = filters.sort === 'order' && startFilter === null;
 
     function handleDragEnd({ active, over }) {
         if (!canReorder || !over || active.id === over.id) {
@@ -714,24 +885,44 @@ export default function Index({ goals, filters, statuses, goalActivities, goalOp
 
             <FilterBar filters={filters} statuses={statuses}/>
 
+            {shades.size > 0 && (
+                <div className="my-4 flex flex-wrap items-center gap-2">
+                    <button type="button"
+                            className={`chip ${startFilter === null ? 'chip-on' : ''}`}
+                            onClick={() => setStartFilter(null)}>
+                        All starts
+                    </button>
+
+                    {[...shades.values()].map((shade) => (
+                        <button key={shade.days} type="button"
+                                className={`rounded-full px-3 py-1 text-xs font-medium ${startFilter === shade.days ? 'ring-2 ring-gray-900 ring-offset-1' : ''} ${startFilter !== null && startFilter !== shade.days ? 'opacity-40' : ''}`}
+                                style={{ backgroundColor: shade.color, color: readableTextOn(shade.color) }}
+                                onClick={() => setStartFilter(startFilter === shade.days ? null : shade.days)}>
+                            {bucketLabel(shade.days)} ({shade.count})
+                        </button>
+                    ))}
+                </div>
+            )}
+
             {showForm && !editingGoal && <GoalForm onCancel={closeForm}/>}
 
-            {orderedGoals.length === 0 ? (
+            {visibleGoals.length === 0 ? (
                 <p className="mt-4">No goals yet.</p>
             ) : (
                 <DndContext sensors={sensors} collisionDetection={closestCenter}
                             modifiers={[restrictToVerticalAxis, restrictToParentElement]}
                             onDragEnd={handleDragEnd}>
-                    <SortableContext items={orderedGoals.map((goal) => goal.id)} strategy={verticalListSortingStrategy}>
+                    <SortableContext items={visibleGoals.map((goal) => goal.id)} strategy={verticalListSortingStrategy}>
                         <ul className="mt-4 divide-y divide-gray-200 rounded-md border border-gray-200">
-                            {orderedGoals.map((goal, index) => (
+                            {visibleGoals.map((goal) => (
                                 <SortableGoal key={goal.id}
                                               goal={goal}
-                                              position={index + 1}
+                                              position={orderedGoals.indexOf(goal) + 1}
                                               timezone={timezone}
                                               now={now}
                                               canReorder={canReorder}
                                               isEditing={editingGoal?.id === goal.id}
+                                              shade={shades.get(startBucket(goal))}
                                               onEdit={openEditForm}
                                               onCancelEdit={closeForm}
                                               onShowActivities={showActivities}

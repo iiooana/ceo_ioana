@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Activity;
 use App\Models\Goal;
+use App\Models\Habit;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,7 +14,7 @@ use Inertia\Response;
 
 class GoalController extends Controller
 {
-    private const SORTS = ['order', 'updated', 'created'];
+    private const SORTS = ['order', 'start', 'updated', 'created'];
 
     private const STATUSES = ['active', 'completed', 'archived', 'archived_completed'];
 
@@ -30,7 +31,7 @@ class GoalController extends Controller
         ]);
 
         $statuses = array_values(array_unique($filters['status'] ?? ['active']));
-        $sort = $filters['sort'] ?? 'order';
+        $sort = $filters['sort'] ?? 'start';
         $goalId = $filters['goal_id'] ?? null;
 
         $goals = Goal::query()
@@ -46,6 +47,10 @@ class GoalController extends Controller
             ->withCount('activities')
             ->with(['activities' => fn ($query) => $query->orderBy('starts_at', 'desc')])
             ->when($sort === 'order', fn (Builder $query) => $query->orderBy('order')->orderBy('created_at', 'desc'))
+            ->when($sort === 'start', fn (Builder $query) => $query
+                ->orderByRaw('starts_at is null')
+                ->orderBy('starts_at')
+                ->orderBy('created_at', 'desc'))
             ->when($sort === 'updated', fn (Builder $query) => $query->orderBy('updated_at', 'desc'))
             ->when($sort === 'created', fn (Builder $query) => $query->orderBy('created_at', 'desc'))
             ->get()
@@ -75,6 +80,7 @@ class GoalController extends Controller
                 'goal_id' => $goalId,
             ],
             'statuses' => self::STATUSES,
+            'baseColor' => Habit::orderBy('order')->value('color'),
             'goalActivities' => Inertia::optional(fn () => Activity::where('goal_id', $filters['goal'] ?? 0)
                 ->orderBy('starts_at', 'desc')
                 ->get(['id', 'goal_id', 'title', 'description', 'starts_at', 'ends_at'])),
