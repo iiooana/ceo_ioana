@@ -59,6 +59,65 @@
         &.cancel {
             @apply rounded-md px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 bg-white
         }
+        &.action {
+            @apply rounded-full px-3 py-1 text-xs font-semibold shadow-sm ring-1 ring-inset
+        }
+        &.edit {
+            @apply bg-white text-gray-700 ring-gray-300 hover:bg-gray-50
+        }
+        &.archive {
+            @apply bg-amber-50 text-amber-700 ring-amber-200 hover:bg-amber-100
+        }
+        &.complete {
+            @apply bg-emerald-50 text-emerald-700 ring-emerald-200 hover:bg-emerald-100
+        }
+        &.reopen {
+            @apply bg-sky-50 text-sky-700 ring-sky-200 hover:bg-sky-100
+        }
+        &.chip {
+            @apply rounded-full bg-white px-3 py-1 text-xs font-medium text-gray-600 ring-1 ring-inset ring-gray-300 hover:bg-gray-50
+        }
+        &.chip-on {
+            @apply bg-indigo-600 text-white ring-indigo-600 hover:bg-indigo-500
+        }
+        &.paper-chip {
+            @apply rounded-full bg-white/70 px-3 py-1 text-xs font-medium text-stone-600 ring-1 ring-inset ring-amber-300/70 hover:bg-white
+        }
+        &.paper-chip-on {
+            @apply bg-stone-700 text-amber-50 ring-stone-700 hover:bg-stone-600
+        }
+    }
+
+    .paper {
+        background-color: #fdfae9;
+        border: 1px solid rgba(180, 155, 80, 0.35);
+        box-shadow: 0 1px 2px rgba(68, 55, 20, 0.08), 0 14px 30px -18px rgba(68, 55, 20, 0.45);
+        @apply rounded-lg
+    }
+
+    .ruled {
+        background-image: repeating-linear-gradient(
+            to bottom,
+            transparent 0,
+            transparent 27px,
+            rgba(146, 124, 60, 0.3) 27px,
+            rgba(146, 124, 60, 0.3) 28px
+        );
+        background-attachment: local;
+        line-height: 28px;
+    }
+
+    textarea.paper-field {
+        @apply block w-full resize-y border-0 bg-transparent p-0 font-serif text-base text-stone-800 shadow-none;
+        line-height: 28px;
+
+        &:focus {
+            @apply border-0 outline-none ring-0;
+        }
+
+        &::placeholder {
+            @apply text-stone-400;
+        }
     }
 }
 

@@ -1,3 +1,4 @@
 prod.env
 .idea/*
 *.DS_Store
+code/graphify-out/cache/*

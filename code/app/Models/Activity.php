@@ -8,13 +8,19 @@ use Database\Factories\ActivityFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Collection;
 
-#[Fillable(['title', 'description', 'starts_at', 'ends_at'])]
+#[Fillable(['goal_id', 'title', 'description', 'starts_at', 'ends_at'])]
 class Activity extends Model
 {
     /** @use HasFactory<ActivityFactory> */
     use HasFactory;
+
+    public function goal(): BelongsTo
+    {
+        return $this->belongsTo(Goal::class);
+    }
 
     /**
      * Total and average daily worked hours over several rolling windows.
@@ -162,6 +168,7 @@ class Activity extends Model
     protected function casts(): array
     {
         return [
+            'goal_id' => 'integer',
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',
         ];

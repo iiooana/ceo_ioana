@@ -1,14 +1,17 @@
 import { Link, usePage } from '@inertiajs/react';
+import DiaryStat from '../Components/DiaryStat.jsx';
 
 const navigation = [
     { name: 'Dashboard', href: '/' },
     { name: 'Activities', href: '/activities' },
+    { name: 'Graphs', href: '/graphs'},
+    { name: 'Diary', href: '/diaries'},
+    { name: 'Goals', href: '/goals'},
     { name: 'Habits', href: '/habits'},
-    { name: 'Graphs', href: '/graphs'}
 ];
 
 export default function AppLayout({ children }) {
-    const { url } = usePage();
+    const { url, props } = usePage();
 
     return (
         <div className="min-h-screen bg-gray-50">
@@ -38,6 +41,10 @@ export default function AppLayout({ children }) {
                                     );
                                 })}
                             </div>
+                        </div>
+
+                        <div className="flex items-center">
+                            <DiaryStat diary={props.diaryStatus} />
                         </div>
                     </div>
                 </div>

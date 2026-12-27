@@ -1,8 +1,12 @@
 <?php
 
 use App\Http\Controllers\ActivityController;
+use App\Http\Controllers\DiaryController;
+use App\Http\Controllers\GoalController;
 use App\Http\Controllers\GraphController;
 use App\Http\Controllers\HabitController;
+use App\Http\Controllers\QuestionComponentController;
+use App\Http\Controllers\QuestionController;
 use App\Http\Controllers\TrackHabitController;
 use App\Models\Activity;
 use App\Models\Habit;
@@ -75,6 +79,15 @@ Route::get('/', function () {
 Route::get('graphs', [GraphController::class, 'index'])->name('graphs.index');
 
 Route::resource('activities', ActivityController::class)->only(['index', 'store', 'update']);
+Route::get('diaries/questions', [QuestionComponentController::class, 'index'])->name('diaries.questions');
+Route::put('diaries/{diary}/restore', [DiaryController::class, 'restore'])->name('diaries.restore');
+Route::resource('diaries', DiaryController::class)->only(['index', 'show', 'store', 'update', 'destroy']);
+Route::put('question-components/reorder', [QuestionComponentController::class, 'reorder'])->name('question-components.reorder');
+Route::resource('question-components', QuestionComponentController::class)->only(['store', 'update']);
+Route::put('questions/reorder', [QuestionController::class, 'reorder'])->name('questions.reorder');
+Route::resource('questions', QuestionController::class)->only(['store', 'update']);
+Route::put('goals/reorder', [GoalController::class, 'reorder'])->name('goals.reorder');
+Route::resource('goals', GoalController::class)->only(['index', 'store', 'update']);
 Route::put('habits/reorder', [HabitController::class, 'reorder'])->name('habits.reorder');
 Route::put('habits/recolor', [HabitController::class, 'recolor'])->name('habits.recolor');
 Route::resource('habits', HabitController::class)->only(['index', 'store', 'update']);
