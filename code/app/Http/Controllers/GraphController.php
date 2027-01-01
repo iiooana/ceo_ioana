@@ -65,14 +65,17 @@ class GraphController extends Controller
     }
 
     /**
-     * @param  list<array{date: string, label: string, weekday: string, hours: float, activities: int, rollingAverage: float}>  $days
-     * @return array{totalHours: float, averageHours: float, totalActivities: int, averageActivities: float, busiestDay: ?array{label: string, hours: float}}
+     * @param  list<array{date: string, label: string, weekday: string, hours: float, activities: int, rollingAverage: float, rollingTotal: float, rollingChange: ?float, swing: ?float, swingAgainst: ?string, swingAgainstHours: ?float}>  $days
+     * @return array{totalHours: float, averageHours: float, totalActivities: int, averageActivities: float, busiestDay: ?array{label: string, hours: float}, averageTrend: ?float, biggestChange: ?array{label: string, change: float}}
      */
     private function summary(array $days): array
     {
         $days = collect($days);
         $dayCount = max($days->count(), 1);
         $busiestDay = $days->sortByDesc('hours')->first();
+
+        $changes = $days->whereNotNull('rollingChange');
+        $biggestChange = $changes->sortByDesc(fn (array $day) => abs($day['rollingChange']))->first();
 
         return [
             'totalHours' => round($days->sum('hours'), 2),
@@ -81,6 +84,12 @@ class GraphController extends Controller
             'averageActivities' => round($days->sum('activities') / $dayCount, 2),
             'busiestDay' => $busiestDay && $busiestDay['hours'] > 0
                 ? ['label' => $busiestDay['label'], 'hours' => $busiestDay['hours']]
+                : null,
+            'averageTrend' => $days->count() > 1
+                ? round($days->last()['rollingAverage'] - $days->first()['rollingAverage'], 2)
+                : null,
+            'biggestChange' => $biggestChange && $biggestChange['rollingChange'] != 0.0
+                ? ['label' => $biggestChange['label'], 'change' => $biggestChange['rollingChange']]
                 : null,
         ];
     }

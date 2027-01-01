@@ -1,5 +1,5 @@
 import { Link, router, useForm } from '@inertiajs/react';
-import { useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import AppLayout from '../../Layouts/AppLayout';
 import { useUnsavedChangesWarning } from '../../Utils/useUnsavedChangesWarning.js';
 
@@ -16,6 +16,35 @@ function summarise(text, length = 80) {
     const [firstLine] = text.split('\n');
 
     return firstLine.length > length ? `${firstLine.slice(0, length)}…` : firstLine;
+}
+
+function GrowingTextarea({ value, className = '', ...props }) {
+    const textarea = useRef(null);
+
+    function resize() {
+        const element = textarea.current;
+
+        if (!element) {
+            return;
+        }
+
+        element.style.height = 'auto';
+        element.style.height = `${element.scrollHeight}px`;
+    }
+
+    useLayoutEffect(resize, [value]);
+
+    useEffect(() => {
+        window.addEventListener('resize', resize);
+
+        return () => window.removeEventListener('resize', resize);
+    }, []);
+
+    return (
+        <textarea ref={textarea} value={value}
+                  className={`${className} resize-none overflow-hidden transition-none`}
+                  {...props} />
+    );
 }
 
 function ScoreInput({ value, maxScore, onChange }) {
@@ -51,11 +80,11 @@ function QuestionField({ question, response, maxScore, onChange }) {
                 <ScoreInput value={response?.score ?? ''} maxScore={maxScore}
                             onChange={(score) => onChange('score', score)} />
             ) : (
-                <textarea id={`question-${question.id}`} rows="3"
-                          value={response?.answer ?? ''}
-                          placeholder="…"
-                          onChange={(event) => onChange('answer', event.target.value)}
-                          className="paper-field ruled mt-2" />
+                <GrowingTextarea id={`question-${question.id}`} rows="3"
+                                 value={response?.answer ?? ''}
+                                 placeholder="…"
+                                 onChange={(event) => onChange('answer', event.target.value)}
+                                 className="paper-field ruled mt-2" />
             )}
         </>
     );
@@ -125,6 +154,11 @@ export default function Show({ diary, selectableComponents, maxScore }) {
     const extraQuestions = data.question_ids
         .map((id) => questionsById.get(id))
         .filter((question) => question && !groupedQuestionIds.has(question.id));
+
+    const headerGroupNames = [...new Set([
+        ...selectedGroups.map((group) => group.name),
+        ...extraQuestions.map((question) => question.group).filter(Boolean),
+    ])];
 
     const availableQuestions = [...questionsById.values()].filter((question) => (
         !groupedQuestionIds.has(question.id) && !data.question_ids.includes(question.id)
@@ -202,7 +236,7 @@ export default function Show({ diary, selectableComponents, maxScore }) {
                     <div className="flex items-baseline justify-between gap-3 border-b border-dashed border-amber-700/25 pb-3">
                         <h2 className="font-serif text-lg text-stone-700 first-letter:uppercase">{formatDate(data.date)}</h2>
                         <span className="font-serif text-sm text-stone-400">
-                            {selectedGroups.length > 0 && `${selectedGroups.map((group) => group.name).join(' · ')}`}
+                            {headerGroupNames.join(' · ')}
                         </span>
                     </div>
 
@@ -210,11 +244,11 @@ export default function Show({ diary, selectableComponents, maxScore }) {
                         <label htmlFor="description" className="font-serif text-sm font-medium tracking-wide text-stone-500 uppercase">
                             Today
                         </label>
-                        <textarea id="description" rows="6"
-                                  value={data.description}
-                                  placeholder="How did it go?"
-                                  onChange={(event) => setData('description', event.target.value)}
-                                  className="paper-field ruled mt-2" />
+                        <GrowingTextarea id="description" rows="6"
+                                         value={data.description}
+                                         placeholder="How did it go?"
+                                         onChange={(event) => setData('description', event.target.value)}
+                                         className="paper-field ruled mt-2" />
                         {errors.description && <p className="mt-1 error">{errors.description}</p>}
                     </div>
 

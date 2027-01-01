@@ -3,6 +3,7 @@ import {
     Bar,
     BarChart,
     CartesianGrid,
+    Cell,
     Label,
     LabelList,
     Line,
@@ -20,6 +21,8 @@ const viz = {
     activities: '#f47230',
     start: '#257de0',
     end: '#f47230',
+    up: '#257de0',
+    down: '#f47230',
     grid: '#e7e7e7',
     axis: '#c2c2c2',
     ink: '#191919',
@@ -40,6 +43,10 @@ function toDateValue(date) {
 }
 
 function formatHours(hours) {
+    if (hours === null || hours === undefined) {
+        return '—';
+    }
+
     const minutes = Math.round(hours * 60);
 
     return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
@@ -56,6 +63,23 @@ function formatClock(hour) {
     const clock = `${String(Math.floor(withinDay / 60)).padStart(2, '0')}:${String(withinDay % 60).padStart(2, '0')}`;
 
     return dayOffset === 0 ? clock : `${clock} (+${dayOffset}d)`;
+}
+
+function formatDelta(hours) {
+    if (hours === null || hours === undefined) {
+        return '—';
+    }
+
+    const minutes = Math.round(hours * 60);
+
+    if (minutes === 0) {
+        return '0m';
+    }
+
+    const size = Math.abs(minutes);
+    const sign = minutes > 0 ? '+' : '−';
+
+    return size < 60 ? `${sign}${size}m` : `${sign}${Math.floor(size / 60)}h ${size % 60}m`;
 }
 
 function formatShift(hours) {
@@ -117,6 +141,84 @@ function RoutineTooltip({ active, payload, label }) {
             </p>
             <p className="text-xs text-gray-500">{formatHours(day.hoursSpan)} from first to last activity</p>
         </div>
+    );
+}
+
+function TooltipSection({ title, children }) {
+    return (
+        <div className="mt-2 border-t border-gray-100 pt-2">
+            <p className="text-[10px] font-medium tracking-wide text-gray-400 uppercase">{title}</p>
+            <div className="mt-1 space-y-0.5">{children}</div>
+        </div>
+    );
+}
+
+function TooltipRow({ label, value, strong }) {
+    return (
+        <div className="flex items-baseline justify-between gap-6">
+            <span className="text-xs text-gray-500">{label}</span>
+            <span className={`text-xs tabular-nums text-gray-900 ${strong ? 'font-semibold' : ''}`}>{value}</span>
+        </div>
+    );
+}
+
+function AverageChangeTooltip({ active, payload, label }) {
+    if (!active || !payload?.length) {
+        return null;
+    }
+
+    const day = payload[0].payload;
+    const change = day.rollingChange;
+
+    return (
+        <div className="min-w-60 rounded-md border border-gray-200 bg-white px-3 py-2 shadow-sm">
+            <p className="text-xs text-gray-500">
+                {day.weekday} · {label}
+            </p>
+
+            <div className="mt-1 flex items-center gap-2">
+                <span
+                    className="h-2.5 w-2.5 rounded-sm"
+                    style={{ backgroundColor: change >= 0 ? viz.up : viz.down }}
+                />
+                <span className="text-base font-semibold tabular-nums text-gray-900">{formatDelta(change)}</span>
+                <span className="text-xs text-gray-500">
+                    the average {change > 0 ? 'rose' : change < 0 ? 'fell' : 'held steady'}
+                </span>
+            </div>
+
+            <TooltipSection title={`7 days ending ${label}`}>
+                <TooltipRow label="Average" value={`${formatHours(day.rollingAverage)} a day`} />
+                <TooltipRow label="Total" value={formatHours(day.rollingTotal)} />
+            </TooltipSection>
+
+            {day.swing !== null && (
+                <TooltipSection title="What moved it">
+                    <TooltipRow label={`Added ${label}`} value={formatHours(day.hours)} />
+                    <TooltipRow label={`Dropped ${day.swingAgainst}`} value={formatHours(day.swingAgainstHours)} />
+                    <TooltipRow label="Difference" value={formatDelta(day.swing)} strong />
+                </TooltipSection>
+            )}
+        </div>
+    );
+}
+
+function ChangeLabel({ x, y, width, height, value, index, peakIndex }) {
+    if (index !== peakIndex || !value) {
+        return null;
+    }
+
+    return (
+        <text
+            x={x + width / 2}
+            y={value > 0 ? y - 6 : y + height + 14}
+            textAnchor="middle"
+            fontSize={11}
+            fill={viz.ink}
+            fontWeight={600}
+        >
+            {formatDelta(value)}
+        </text>
     );
 }
 
@@ -230,6 +332,14 @@ export default function Index({ filters, days, summary, routine, routineSummary 
 
     const peakHoursIndex = days.length > 0 ? peakIndex('hours') : -1;
     const peakActivitiesIndex = days.length > 0 ? peakIndex('activities') : -1;
+    const biggestChangeIndex =
+        days.length > 0
+            ? days.reduce(
+                  (best, day, index) =>
+                      Math.abs(day.rollingChange ?? 0) > Math.abs(days[best].rollingChange ?? 0) ? index : best,
+                  0,
+              )
+            : -1;
     const tickInterval = Math.max(0, Math.ceil(days.length / 12) - 1);
 
     const loggedRoutine = routine.filter((day) => day.start !== null);
@@ -460,6 +570,57 @@ export default function Index({ filters, days, summary, routine, routineSummary 
                             </Line>
                         </LineChart>
                     </ChartCard>
+
+                    <ChartCard
+                        title="How the average changed"
+                        subtitle={
+                            summary.averageTrend === null
+                                ? 'Day on day move in the 7 day average'
+                                : `Day on day move in the 7 day average · ${formatDelta(summary.averageTrend)} across the range`
+                        }
+                    >
+                        <BarChart data={days} margin={{ top: 20, right: 16, bottom: 0, left: 0 }} barCategoryGap={2}>
+                            <CartesianGrid stroke={viz.grid} vertical={false} />
+                            <XAxis
+                                dataKey="label"
+                                interval={0}
+                                height={34}
+                                {...axisProps}
+                                tick={<DayTick data={days} labelEvery={tickInterval + 1} />}
+                            />
+                            <YAxis width={56} tickFormatter={formatDelta} {...axisProps} />
+                            <Tooltip
+                                cursor={{ fill: 'rgba(11,11,11,0.04)' }}
+                                content={<AverageChangeTooltip />}
+                            />
+                            <ReferenceLine y={0} stroke={viz.axis} strokeWidth={1.5} />
+                            <Bar dataKey="rollingChange" name="change" maxBarSize={24} isAnimationActive={false}>
+                                {days.map((day) => (
+                                    <Cell
+                                        key={day.date}
+                                        fill={(day.rollingChange ?? 0) >= 0 ? viz.up : viz.down}
+                                    />
+                                ))}
+                                <LabelList
+                                    dataKey="rollingChange"
+                                    content={<ChangeLabel peakIndex={biggestChangeIndex} />}
+                                />
+                            </Bar>
+                        </BarChart>
+                    </ChartCard>
+
+                    <div className="flex flex-wrap gap-3">
+                        <StatTile
+                            label="Average trend"
+                            value={formatDelta(summary.averageTrend)}
+                            hint="End of range vs start"
+                        />
+                        <StatTile
+                            label="Biggest daily move"
+                            value={summary.biggestChange ? formatDelta(summary.biggestChange.change) : '—'}
+                            hint={summary.biggestChange?.label ?? 'No change in range'}
+                        />
+                    </div>
                 </div>
 
                 <h2 className="mt-8 text-base font-semibold text-gray-900">Daily routine</h2>
@@ -597,9 +758,9 @@ export default function Index({ filters, days, summary, routine, routineSummary 
                             />
                             <Line
                                 type="monotone"
-                                dataKey="startAverage"
-                                name="starts around"
-                                stroke={viz.start}
+                                dataKey="endAverage"
+                                name="ends around"
+                                stroke={viz.end}
                                 strokeWidth={2}
                                 strokeLinecap="round"
                                 dot={false}
@@ -609,9 +770,9 @@ export default function Index({ filters, days, summary, routine, routineSummary 
                             />
                             <Line
                                 type="monotone"
-                                dataKey="endAverage"
-                                name="ends around"
-                                stroke={viz.end}
+                                dataKey="startAverage"
+                                name="starts around"
+                                stroke={viz.start}
                                 strokeWidth={2}
                                 strokeLinecap="round"
                                 dot={false}
@@ -662,7 +823,9 @@ export default function Index({ filters, days, summary, routine, routineSummary 
                                     <th className="p-2">Day</th>
                                     <th className="p-2">Hours worked</th>
                                     <th className="p-2">Activities completed</th>
+                                    <th className="p-2">7 day total</th>
                                     <th className="p-2">7 day average</th>
+                                    <th className="p-2">Change vs day before</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -671,7 +834,9 @@ export default function Index({ filters, days, summary, routine, routineSummary 
                                         <td className="p-2 whitespace-nowrap text-gray-900">{day.date}</td>
                                         <td className="p-2 text-gray-900">{formatHours(day.hours)}</td>
                                         <td className="p-2 text-gray-900">{day.activities}</td>
+                                        <td className="p-2 text-gray-900">{formatHours(day.rollingTotal)}</td>
                                         <td className="p-2 text-gray-900">{formatHours(day.rollingAverage)}</td>
+                                        <td className="p-2 text-gray-900">{formatDelta(day.rollingChange)}</td>
                                     </tr>
                                 ))}
                             </tbody>

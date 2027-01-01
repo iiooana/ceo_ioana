@@ -86,7 +86,7 @@ class GoalController extends Controller
                 ->get(['id', 'goal_id', 'title', 'description', 'starts_at', 'ends_at'])),
             'goalOptions' => Inertia::optional(fn () => Goal::orderBy('is_archived')
                 ->orderBy('order')
-                ->get(['id', 'name'])),
+                ->get(['id', 'name', 'is_archived', 'completed_at'])),
         ]);
     }
 

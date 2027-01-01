@@ -60,12 +60,12 @@ class Activity extends Model
     }
 
     /**
-     * @return list<array{date: string, label: string, hours: float, activities: int, rollingAverage: float}>
+     * @return list<array{date: string, label: string, hours: float, activities: int, rollingAverage: float, rollingTotal: float, rollingChange: ?float, swing: ?float, swingAgainst: ?string, swingAgainstHours: ?float}>
      */
     public static function dailyStats(CarbonInterface $from, CarbonInterface $to): array
     {
         $rollingWindow = 7;
-        $leadIn = $from->copy()->subDays($rollingWindow - 1)->startOfDay();
+        $leadIn = $from->copy()->subDays($rollingWindow)->startOfDay();
 
         $minutesByDate = static::whereBetween('starts_at', [$leadIn, $to->copy()->endOfDay()])
             ->whereNotNull(['starts_at', 'ends_at'])
@@ -89,9 +89,19 @@ class Activity extends Model
             })
             ->values();
 
+        $rolling = $series->map(function (array $day, int $index) use ($series, $rollingWindow) {
+            $window = $series->slice(max(0, $index - $rollingWindow + 1), min($index + 1, $rollingWindow));
+
+            return [
+                'average' => round($window->avg('minutes') / 60, 2),
+                'total' => round($window->sum('minutes') / 60, 2),
+            ];
+        });
+
         return $series
-            ->map(function (array $day, int $index) use ($series, $rollingWindow) {
-                $window = $series->slice(max(0, $index - $rollingWindow + 1), min($index + 1, $rollingWindow));
+            ->map(function (array $day, int $index) use ($series, $rolling, $rollingWindow) {
+                $previous = $rolling->get($index - 1);
+                $replaced = $series->get($index - $rollingWindow);
 
                 return [
                     'date' => $day['date'],
@@ -99,10 +109,19 @@ class Activity extends Model
                     'weekday' => $day['weekday'],
                     'hours' => round($day['minutes'] / 60, 2),
                     'activities' => $day['activities'],
-                    'rollingAverage' => round($window->avg('minutes') / 60, 2),
+                    'rollingAverage' => $rolling->get($index)['average'],
+                    'rollingTotal' => $rolling->get($index)['total'],
+                    'rollingChange' => $previous === null
+                        ? null
+                        : round($rolling->get($index)['average'] - $previous['average'], 2),
+                    'swing' => $replaced === null
+                        ? null
+                        : round(($day['minutes'] - $replaced['minutes']) / 60, 2),
+                    'swingAgainst' => $replaced['label'] ?? null,
+                    'swingAgainstHours' => $replaced === null ? null : round($replaced['minutes'] / 60, 2),
                 ];
             })
-            ->slice($rollingWindow - 1)
+            ->slice($rollingWindow)
             ->values()
             ->all();
     }

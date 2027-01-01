@@ -722,7 +722,7 @@ function SortableGoal({ goal, position, timezone, now, canReorder, isEditing, sh
                         <DurationBar goal={goal}/>
                     </div>
 
-                    <div className="w-40 px-4 text-right">
+                    <div className="min-w-40 px-4 text-right">
                         <div className="text-[10px] uppercase tracking-wide text-gray-400">Status</div>
                         <div className="flex items-center justify-end">
                             <TimeTag goal={goal} now={now} shade={shade}/>

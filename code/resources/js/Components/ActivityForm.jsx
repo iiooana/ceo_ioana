@@ -12,6 +12,9 @@ export default function ActivityForm({ activity, goals, onCancel, onSaved, submi
         ends_at: activity?.ends_at ? toDatetimeLocalValue(new Date(activity.ends_at)) : '',
     });
     const formRef = useRef(null);
+    const selectableGoals = goals.filter(
+        (goal) => goal.id === activity?.goal_id || (!goal.is_archived && !goal.completed_at),
+    );
 
     useEffect(() => {
         formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -65,7 +68,7 @@ export default function ActivityForm({ activity, goals, onCancel, onSaved, submi
                     className="mt-1"
                 >
                     <option value="">No goal</option>
-                    {goals.map((goal) => (
+                    {selectableGoals.map((goal) => (
                         <option key={goal.id} value={goal.id}>
                             {goal.name}
                         </option>

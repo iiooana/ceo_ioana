@@ -19,7 +19,7 @@ class ActivityController extends Controller
         return Inertia::render('Activities/Index', [
             'activities' => Activity::orderBy('starts_at', 'desc')->limit(25)->get(),
             'hoursStats' => Activity::hoursStats(),
-            'goals' => Goal::orderBy('is_archived')->orderBy('order')->get(['id', 'name']),
+            'goals' => Goal::orderBy('is_archived')->orderBy('order')->get(['id', 'name', 'is_archived', 'completed_at']),
         ]);
     }
 

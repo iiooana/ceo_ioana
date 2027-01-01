@@ -88,6 +88,7 @@ Route::put('questions/reorder', [QuestionController::class, 'reorder'])->name('q
 Route::resource('questions', QuestionController::class)->only(['store', 'update']);
 Route::put('goals/reorder', [GoalController::class, 'reorder'])->name('goals.reorder');
 Route::resource('goals', GoalController::class)->only(['index', 'store', 'update']);
+
 Route::put('habits/reorder', [HabitController::class, 'reorder'])->name('habits.reorder');
 Route::put('habits/recolor', [HabitController::class, 'recolor'])->name('habits.recolor');
 Route::resource('habits', HabitController::class)->only(['index', 'store', 'update']);
